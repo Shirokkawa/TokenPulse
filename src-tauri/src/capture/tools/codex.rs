@@ -161,7 +161,7 @@ pub fn auto_fix(home: &Path, conn: &Connection) -> Result<(usize, usize), String
                 "UPDATE usage_records
                     SET model = ?1, model_canonical = COALESCE(?2, model_canonical)
                   WHERE provider_id = ?3 AND usage_source = 'local_transcript'
-                    AND (model IS NULL OR model = '' OR model <> ?1)",
+                    AND (model IS NULL OR model = '')",
                 rusqlite::params![m, canonical, PROVIDER_ID],
             )
             .map_err(|e| e.to_string())? as usize;
@@ -552,10 +552,10 @@ pub fn scan(
                         // the user configured (e.g. it says "flash" while the
                         // config says "deepseek-v4-pro"). The config is the
                         // user's explicit, authoritative choice.
-                        let raw_model = configured_model
+                        let raw_model = model
                             .clone()
                             .filter(|m| !m.trim().is_empty())
-                            .or_else(|| model.clone());
+                            .or_else(|| configured_model.clone());
                         let session_title = session_id
                             .as_deref()
                             .and_then(|s| titles.get(s).cloned());
@@ -710,10 +710,10 @@ pub fn backfill(home: &Path, conn: &Connection) -> Result<BackfillResult, String
                         .unwrap_or("")
                         .to_string();
                     let sid = session_id.clone().unwrap_or_else(|| "unknown".to_string());
-                    let raw_model = configured_model
+                    let raw_model = model
                         .clone()
                         .filter(|m| !m.trim().is_empty())
-                        .or_else(|| model.clone());
+                        .or_else(|| configured_model.clone());
                     let session_title =
                         session_id.as_deref().and_then(|s| titles.get(s).cloned());
                     let mut resolution =

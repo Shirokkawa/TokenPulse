@@ -25,7 +25,7 @@ export function costSourceLabel(source: string): string {
     case "estimated":
       return "Estimated";
     case "unavailable":
-      return "Pricing unavailable";
+      return "Unknown pricing";
     case "unknown":
       return "Legacy / Unknown";
     default:
@@ -98,7 +98,7 @@ export function formatCost(
   if (source === "unknown") {
     return {
       kind: "legacy",
-      text: "N/A",
+      text: "Unknown pricing",
       note: "Legacy / Unknown cost",
       confidence: "unknown",
       reason: "Legacy 历史成本未知",
@@ -107,8 +107,8 @@ export function formatCost(
   if (value == null || source === "unavailable") {
     return {
       kind: "unavailable",
-      text: "N/A",
-      note: "Pricing unavailable",
+      text: "Unknown pricing",
+      note: "Unknown pricing",
       confidence: "unknown",
     };
   }
@@ -166,8 +166,8 @@ export function formatAggregateCost(stats: {
   if (priced <= 0) {
     return {
       kind: "unavailable",
-      text: "N/A",
-      note: "Pricing unavailable",
+      text: "Unknown pricing",
+      note: "Unknown pricing",
       confidence: "unknown",
       sub,
     };

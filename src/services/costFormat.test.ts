@@ -20,30 +20,30 @@ describe("formatCost (single record)", () => {
   it("unknown model (NULL cost) shows N/A, never ¥0.00", () => {
     const d = formatCost(null, "unavailable", "CNY");
     expect(d.kind).toBe("unavailable");
-    expect(d.text).toBe("N/A");
+    expect(d.text).toBe("Unknown pricing");
     expect(d.confidence).toBe("unknown");
-    expect(d.note).toBe("Pricing unavailable");
+    expect(d.note).toBe("Unknown pricing");
     expect(d.text).not.toMatch(/0|¥/);
   });
 
   it("undefined cost does not crash", () => {
     const d = formatCost(undefined, "unavailable");
     expect(d.kind).toBe("unavailable");
-    expect(d.text).toBe("N/A");
+    expect(d.text).toBe("Unknown pricing");
   });
 
   it("legacy unknown never renders as zero", () => {
     // legacy rows carry estimated_cost = 0 but cost_source = 'unknown'
     const d = formatCost(0, "unknown", "CNY");
     expect(d.kind).toBe("legacy");
-    expect(d.text).toBe("N/A");
+    expect(d.text).toBe("Unknown pricing");
     expect(d.note).toBe("Legacy / Unknown cost");
   });
 
   it("official source label", () => {
     expect(costSourceLabel("official")).toBe("Official");
     expect(costSourceLabel("estimated")).toBe("Estimated");
-    expect(costSourceLabel("unavailable")).toBe("Pricing unavailable");
+    expect(costSourceLabel("unavailable")).toBe("Unknown pricing");
     expect(costSourceLabel("unknown")).toBe("Legacy / Unknown");
   });
 
@@ -97,8 +97,8 @@ describe("formatAggregateCost (period / model totals)", () => {
       currency: "CNY",
     });
     expect(d.kind).toBe("unavailable");
-    expect(d.text).toBe("N/A");
-    expect(d.note).toBe("Pricing unavailable");
+    expect(d.text).toBe("Unknown pricing");
+    expect(d.note).toBe("Unknown pricing");
     expect(d.sub).toBe("10 requests had unavailable pricing");
   });
 

@@ -23,10 +23,28 @@ pub fn ensure_defaults(conn: &Connection) -> Result<(), String> {
     for (provider, model, hit, miss, out) in DEFAULT_PRICING {
             tx.execute(
                 "INSERT OR IGNORE INTO pricing(provider_id, model, input_cache_hit, input_cache_miss, output, currency, basis)
-                 VALUES (?1, ?2, ?3, ?4, ?5, 'CNY', 'example')",
+                 VALUES (?1, ?2, ?3, ?4, ?5, 'CNY', 'custom')",
                 params![provider, model, hit, miss, out],
             )
             .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+    } else {
+        // Existing databases were seeded with 'example' DeepSeek prices (dev
+        // seeds that never produce cost). Convert them to 'custom' so the
+        // user's configured prices actually calculate cost (Estimated).
+        let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+        let n = tx
+            .execute(
+                "UPDATE pricing SET basis='custom'
+                  WHERE provider_id='deepseek' AND basis='example'",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
+        if n > 0 {
+            crate::logging::info(&format!(
+                "pricing: converted {n} example DeepSeek prices to custom (cost now calculated)"
+            ));
         }
         tx.commit().map_err(|e| e.to_string())?;
     }

@@ -354,3 +354,23 @@ mod tests {
         assert_eq!(r.confidence, CONFIDENCE_UNKNOWN);
     }
 }
+
+    #[test]
+    fn deepseek_models_are_never_collapsed() {
+        let aliases = HashMap::new();
+        let flash = canonicalize_model(Some("deepseek-v4-flash"), &aliases).unwrap();
+        let pro = canonicalize_model(Some("deepseek-v4-pro"), &aliases).unwrap();
+        let chat = canonicalize_model(Some("deepseek-chat"), &aliases).unwrap();
+        assert_eq!(flash, "deepseek-v4-flash");
+        assert_eq!(pro, "deepseek-v4-pro");
+        assert_eq!(chat, "deepseek-chat");
+        assert_ne!(flash, pro);
+        assert_ne!(pro, chat);
+        assert_ne!(flash, chat);
+        // Exact names survive; no fuzzy "deepseek-v4* -> flash".
+        let aliases2 = HashMap::new();
+        assert_eq!(
+            canonicalize_model(Some("DeepSeek/DeepSeek-V4-Pro"), &aliases2).as_deref(),
+            Some("deepseek-v4-pro")
+        );
+    }

@@ -381,7 +381,23 @@ pub fn insert_usage_record(
         }
     };
 
-    let currency = rec.currency.clone().unwrap_or_else(|| "CNY".to_string());
+    // Cost chain debug: shows exactly where the price lookup lands so a wrong
+    // "all N/A" can be traced (model -> price -> cost) instead of guessed.
+    let dbg_provider = rec
+        .provider_resolved
+        .as_deref()
+        .filter(|p| !p.is_empty())
+        .unwrap_or(rec.provider_id.as_str());
+    let dbg_model = rec
+        .model_canonical
+        .as_deref()
+        .filter(|m| !m.is_empty())
+        .unwrap_or(rec.model.as_str());
+    crate::logging::info(&format!(
+        "cost-debug model={dbg_model} provider={dbg_provider} hit={} miss={} out={} found={:?}",
+        rec.prompt_cache_hit_tokens, rec.prompt_cache_miss_tokens, rec.completion_tokens,
+        estimated.map(|c| (c, cost_source))
+    ));    let currency = rec.currency.clone().unwrap_or_else(|| "CNY".to_string());
     let status = if rec.status.is_empty() { "ok" } else { rec.status.as_str() };
     conn.execute(
         "INSERT INTO usage_records
@@ -2375,7 +2391,13 @@ mod tests {
     fn example_pricing_never_produces_cost() {
         let conn = mem_db_fresh();
         crate::pricing::ensure_defaults(&conn).unwrap();
-        // deepseek-chat seed is basis='example' -> still N/A.
+        // Force an example price for deepseek-chat -> still Unknown pricing
+        // (example basis never produces cost, even when a custom seed exists).
+        conn.execute(
+            "UPDATE pricing SET basis='example' WHERE provider_id='deepseek' AND model='deepseek-chat'",
+            [],
+        )
+        .unwrap();
         insert_usage_record(&conn, &base_input("deepseek-chat")).unwrap();
         let rows = get_recent_records(&conn, 1).unwrap();
         assert_eq!(rows[0].estimated_cost, None);
