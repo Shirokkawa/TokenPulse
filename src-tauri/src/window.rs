@@ -25,6 +25,98 @@ use crate::models::AppSettings;
 /// a newer fade cancels any older in-flight fade.
 static CURRENT_ALPHA: AtomicU8 = AtomicU8::new(255);
 
+/// Permanent non-client-area kill via window subclassing.
+/// Even if tao/wry re-applies WS_CAPTION on focus changes, DWM can never draw
+/// a caption/border because WM_NCCALCSIZE returns 0 (client fills the whole
+/// window). This is the root-cause fix for the blur "title-bar ghost".
+const SUBCLASS_ID: usize = 0x544B_50; // "TKP"
+const NC_FRAME_BITS: i32 = 0x00C0_0000 // WS_CAPTION
+    | 0x0008_0000 // WS_SYSMENU
+    | 0x0004_0000 // WS_THICKFRAME
+    | 0x0002_0000 // WS_MINIMIZEBOX
+    | 0x0001_0000 // WS_MAXIMIZEBOX
+    | 0x0080_0000 // WS_BORDER
+    | 0x0040_0000; // WS_DLGFRAME
+
+#[link(name = "comctl32")]
+unsafe extern "system" {
+    fn SetWindowSubclass(
+        hwnd: HWND,
+        pfn: Option<
+            unsafe extern "system" fn(
+                HWND,
+                u32,
+                usize,
+                isize,
+                usize,
+                usize,
+            ) -> isize,
+        >,
+        uid_subclass: usize,
+        dw_ref_data: usize,
+    ) -> i32;
+    fn DefSubclassProc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize;
+}
+
+unsafe extern "system" fn borderless_wndproc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: usize,
+    lparam: isize,
+    _uid: usize,
+    _data: usize,
+) -> isize {
+    const WM_NCCALCSIZE: u32 = 131;
+    const WM_NCPAINT: u32 = 133;
+    const WM_NCACTIVATE: u32 = 134;
+    const WM_ERASEBKGND: u32 = 20;
+    const WM_WINDOWPOSCHANGED: u32 = 71;
+    match msg {
+        WM_NCCALCSIZE => {
+            // No non-client area: the client is the entire window.
+            return 0;
+        }
+        WM_NCPAINT => {
+            // Never paint a native frame.
+            return 0;
+        }
+        WM_NCACTIVATE => {
+            // Never draw an active/inactive caption.
+            return 1;
+        }
+        WM_ERASEBKGND => {
+            return 1;
+        }
+        WM_WINDOWPOSCHANGED => {
+            // tao/wry can re-apply frame bits after focus/resize; strip them
+            // immediately and keep the window layered.
+            let style = GetWindowLongW(hwnd, GWL_STYLE);
+            if style & NC_FRAME_BITS != 0 {
+                let _ = SetWindowLongW(
+                    hwnd,
+                    GWL_STYLE,
+                    (style | WS_POPUP.0 as i32) & !NC_FRAME_BITS,
+                );
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            if ex & WS_EX_LAYERED.0 as i32 == 0 {
+                let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as i32);
+            }
+        }
+        _ => {}
+    }
+    DefSubclassProc(hwnd, msg, wparam, lparam)
+}
+
 pub fn main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("main")
 }
@@ -251,6 +343,7 @@ fn make_borderless_popup(win: &tauri::WebviewWindow) {
         _ => return,
     };
     unsafe {
+        let _ = SetWindowSubclass(hwnd, Some(borderless_wndproc), SUBCLASS_ID, 0);
         let style = GetWindowLongW(hwnd, GWL_STYLE);
         const WS_CAPTION: i32 = 0x00C0_0000;
         const WS_SYSMENU: i32 = 0x0008_0000;
