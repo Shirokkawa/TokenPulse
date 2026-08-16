@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AppStateApi } from "../hooks/useAppState";
 import type { SessionSummary, UsageRecord } from "../types";
 import { formatAggregateCost } from "../services/costFormat";
@@ -8,7 +8,7 @@ import { api } from "../services/api";
 import { Card, StatLine } from "../components/ui";
 import { normalizeLang, t, type Lang } from "../i18n";
 
-/** 短会话标识：取前后各 8 位，中间省略。 */
+/** Short session id: first and last 8 chars with ellipsis in the middle. */
 function shortSessionId(id: string | null): string {
   if (!id) return "";
   if (id.length <= 20) return id;
