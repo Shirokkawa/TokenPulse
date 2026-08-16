@@ -1,6 +1,6 @@
 [package]
 name = "tokenpulse"
-version = "8.10.0"
+version = "0.9.0"
 description = "TokenPulse — AI Usage Intelligence Center"
 authors = ["TokenPulse"]
 edition = "2021"

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  One-click MSVC build helper for DeepSeek Monitor.
+  One-click MSVC build helper for TokenPulse.
   Locates the Visual Studio Build Tools environment (vcvars64.bat),
   imports its variables and runs `cargo build --release` for src-tauri.
 

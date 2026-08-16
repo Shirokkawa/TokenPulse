@@ -1,4 +1,4 @@
-﻿//! Single-instance enforcement. A per-session named mutex ensures at most one
+//! Single-instance enforcement. A per-session named mutex ensures at most one
 //! TokenPulse is running; a second launch focuses the existing window and
 //! exits immediately (no duplicate windows / port conflicts).
 
@@ -29,7 +29,7 @@ const ERROR_ALREADY_EXISTS: u32 = 183;
 /// The running build version, used by the single-instance upgrade handoff.
 /// Bump this with each release so launching a newer build replaces the older
 /// running instance instead of just focusing it.
-pub const APP_VERSION: &str = "8.10.0";
+pub const APP_VERSION: &str = "0.9.0";
 
 fn app_data_dir() -> PathBuf {
     crate::logging::app_data_dir()
