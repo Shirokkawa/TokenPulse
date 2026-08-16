@@ -1,5 +1,8 @@
 # TokenPulse
 
+[English](README.en.md) | 中文
+
+
 Windows 桌面端的 AI 用量统计工具。通过本地代理或转录解析捕获 AI API 请求，统计 Token 与成本，展示 Provider 余额、会话与项目维度数据。
 
 ## 功能
