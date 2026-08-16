@@ -247,4 +247,5 @@ export const api = {
     call<string>("set_background_image", { sourcePath }),
   clearBackgroundImage: () => call<void>("clear_background_image"),
   getBackgroundPath: () => call<string>("get_background_path"),
+  openExternalUrl: (url: string) => call<void>("open_external_url", { url }),
 };

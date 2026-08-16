@@ -536,6 +536,7 @@ pub fn run() {
             commands::set_background_image,
             commands::clear_background_image,
             commands::get_background_path,
+            commands::open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1404,3 +1404,38 @@ pub fn get_background_path(state: State<'_, AppState>) -> Result<String, String>
         Ok(String::new())
     }
 }
+/// Open an external URL in the user's default browser (used by the sponsor
+/// footer links). No credentials or page content are ever sent.
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    if url.is_empty() {
+        return Err("empty url".into());
+    }
+    #[cfg(windows)]
+    {
+        use windows::core::PCWSTR;
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let mut wide: Vec<u16> = url.encode_utf16().collect();
+        wide.push(0);
+        let res = unsafe {
+            ShellExecuteW(
+                None,
+                PCWSTR::null(),
+                PCWSTR(wide.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if (res.0 as usize) <= 32 {
+            return Err(format!("failed to open url (code {})", res.0 as usize));
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("open").arg(&url).spawn();
+    }
+    Ok(())
+}
+

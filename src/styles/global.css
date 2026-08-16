@@ -391,6 +391,41 @@ select {
 }
 
 /* ---------- Content ---------- */
+
+
+/* ---------- Sponsor footer ---------- */
+.sponsor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 6px 6px;
+  flex-shrink: 0;
+}
+
+.sponsor-link {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font-size: 10.5px;
+  color: #ffffff;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+.sponsor-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.sponsor-sep {
+  color: #ffffff;
+  opacity: 0.45;
+  font-size: 10.5px;
+}
 .content {
   flex: 1;
   overflow-y: auto;

@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { Activity, BarChart3, History, Settings2, Stethoscope, Table2, X } from "lucide-react";
 import { useAppState, type PageId } from "./hooks/useAppState";
+import { api } from "./services/api";
 import { StatusIndicator } from "./components/StatusIndicator";
 import { Overview } from "./pages/Overview";
 import { Usage } from "./pages/Usage";
@@ -172,6 +173,16 @@ export default function App() {
           </>
         )}
       </main>
+
+      <footer className="sponsor-footer">
+        <button type="button" className="sponsor-link" onClick={() => void api.openExternalUrl("https://ifdian.net/a/Shirokka")} title="爱发电">
+          爱发电
+        </button>
+        <span className="sponsor-sep">·</span>
+        <button type="button" className="sponsor-link" onClick={() => void api.openExternalUrl("https://buymeacoffee.com/Shirokka")} title="Buy Me a Coffee">
+          Buy Me a Coffee
+        </button>
+      </footer>
 
       <nav className="nav">
         {NAV.map(({ id, key, icon: Icon }) => (
