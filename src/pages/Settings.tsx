@@ -1303,7 +1303,7 @@ function DataSection({
         />
       </Row>
       <p className="field-note">
-        数据保存在 %APPDATA%/DeepSeekMonitor/data.db（SQLite）。本地快照为纯 JSON
+        数据保存在 %APPDATA%/TokenPulse/data.db（SQLite）。本地快照为纯 JSON
         metadata（不含 API Key、OAuth 或聊天正文），仅供你自己在多台设备间手动迁移，默认不上传任何数据。
       </p>
       <div className="background-section">

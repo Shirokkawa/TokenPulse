@@ -1,6 +1,6 @@
 //! Minimal local read-only HTTP API (off by default). Binds to 127.0.0.1 only;
 //! exposes `/api/health` and `/api/stats` so external tools / a future Hub can
-//! query live usage. Optional secret via `?secret=` or `X-Token-Monitor-Secret`.
+//! query live usage. Optional secret via `?secret=` or `X-TokenPulse-Secret`.
 
 use std::sync::{Arc, Mutex};
 
@@ -36,7 +36,7 @@ fn authorized(ctx: &ApiCtx, query: Option<&str>, headers: &HeaderMap) -> bool {
             return true;
         }
     }
-    if let Some(v) = headers.get("x-token-monitor-secret") {
+    if let Some(v) = headers.get("x-tokenpulse-secret") {
         if v.to_str().map(|s| s == ctx.secret).unwrap_or(false) {
             return true;
         }

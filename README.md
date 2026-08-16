@@ -66,7 +66,7 @@ Windows 桌面端的 AI 用量统计工具。通过本地代理或转录解析�
 
 - 仅保存元数据（token、模型、时间、会话、项目）；不保存 prompt、回复、源码。
 - API Key 存于 Windows 凭据管理器，不写入数据库，不上传。
-- 数据位于本机 `%APPDATA%\DeepSeekMonitor\data.db`。
+- 数据位于本机 `%APPDATA%\TokenPulse\data.db`。
 - HTTP API 与多设备同步默认关闭，需手动开启。
 
 ## 从源码构建

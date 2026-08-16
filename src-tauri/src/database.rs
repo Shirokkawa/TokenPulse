@@ -1,5 +1,5 @@
-﻿//! SQLite storage: usage records, app settings, pricing and balance snapshot.
-//! Database file lives at %APPDATA%/DeepSeekMonitor/data.db.
+//! SQLite storage: usage records, app settings, pricing and balance snapshot.
+//! Database file lives at %APPDATA%/TokenPulse/data.db.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::HashMap;

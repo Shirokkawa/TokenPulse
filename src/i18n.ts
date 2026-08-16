@@ -202,7 +202,7 @@ const DICT: Dict = {
   "set.hintTheme": { zh: "覆盖当前主题的配色（留空 = 关闭）", en: "Overrides the current theme colors (empty = off)" },
   "set.hintProxy": { zh: "让 Claude Code / Cursor 等工具把 API Base URL 指向 http://127.0.0.1:{port} 即可自动记录用量", en: "Point tools like Claude Code / Cursor at http://127.0.0.1:{port} to record usage automatically" },
   "set.hintHttpEnable": { zh: "在 127.0.0.1:端口 提供 /api/health 与 /api/stats（仅本机，默认关闭）", en: "Serves /api/health and /api/stats on 127.0.0.1 (local only, off by default)" },
-  "set.hintSecret": { zh: "留空 = 无需鉴权；设置后需 ?secret= 或 X-Token-Monitor-Secret 头", en: "Leave empty for no auth; when set, requires ?secret= or the X-Token-Monitor-Secret header" },
+  "set.hintSecret": { zh: "留空 = 无需鉴权；设置后需 ?secret= 或 X-TokenPulse-Secret 头", en: "Leave empty for no auth; when set, requires ?secret= or the X-TokenPulse-Secret header" },
   "set.hintRepo": { zh: "格式 owner/name（如 wzh/TokenPulse），留空则不检查更新", en: "Format owner/name (e.g. wzh/TokenPulse); empty disables update checks" },
   "set.hintTray": { zh: "系统托盘第一行显示的内容", en: "Content shown in the first tray line" },
   "set.hintCurrency": { zh: "所有 Cost 与价格的显示货币", en: "Display currency for all costs and prices" },

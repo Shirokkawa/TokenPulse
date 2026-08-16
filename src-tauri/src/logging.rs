@@ -6,14 +6,50 @@ use std::sync::Mutex;
 static LOG_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
 static REDACT: Mutex<Option<String>> = Mutex::new(None);
 
-/// %APPDATA%/DeepSeekMonitor (Roaming) — also used for the database.
+/// %APPDATA%/TokenPulse (Roaming) — also used for the database.
 pub fn app_data_dir() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("DeepSeekMonitor")
+        .join("TokenPulse")
+}
+
+/// One-time migration from the legacy %APPDATA%/DeepSeekMonitor dir (product
+/// rename). Copies the database, WAL files, backups, logs and background image
+/// so existing user data is never lost. Only runs when the new dir has no
+/// database yet.
+pub fn migrate_legacy_data() {
+    let legacy = dirs::config_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("DeepSeekMonitor");
+    let current = app_data_dir();
+    if !legacy.exists() || !legacy.is_dir() {
+        return;
+    }
+    if current.join("data.db").exists() {
+        return; // already migrated
+    }
+    let _ = fs::create_dir_all(&current);
+    for f in ["data.db", "data.db-wal", "data.db-shm", "background.png"] {
+        let src = legacy.join(f);
+        if src.exists() {
+            let _ = fs::copy(&src, current.join(f));
+        }
+    }
+    for d in ["backups", "logs"] {
+        let src = legacy.join(d);
+        if src.is_dir() {
+            let _ = fs::create_dir_all(current.join(d));
+            if let Ok(entries) = fs::read_dir(&src) {
+                for e in entries.flatten() {
+                    let _ = fs::copy(e.path(), current.join(d).join(e.file_name()));
+                }
+            }
+        }
+    }
 }
 
 pub fn init() {
+    migrate_legacy_data();
     let dir = app_data_dir().join("logs");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("app.log");

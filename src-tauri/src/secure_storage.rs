@@ -4,9 +4,11 @@
 use keyring::Entry;
 use thiserror::Error;
 
-    // Kept stable so an already-saved API key stays readable after the
-    // product rename (changing it would silently orphan the stored key).
-    const SERVICE: &str = "com.deepseekmonitor.app";
+    // Primary service for new writes. The legacy DeepSeekMonitor service is
+    // still read as a fallback so keys saved before the product rename keep
+    // working (they are migrated to the new service on the next save).
+    const SERVICE: &str = "com.tokenpulse.app";
+    const LEGACY_SERVICE: &str = "com.deepseekmonitor.app";
 const USER: &str = "api_key";
 
 #[derive(Debug, Error)]
@@ -25,6 +27,14 @@ fn service_for(account_id: &str) -> String {
     }
 }
 
+fn legacy_service_for(account_id: &str) -> String {
+    if account_id == "default" {
+        LEGACY_SERVICE.to_string()
+    } else {
+        format!("{LEGACY_SERVICE}:{account_id}")
+    }
+}
+
 pub fn save_api_key_for(account_id: &str, key: &str) -> Result<(), StorageError> {
     let entry = Entry::new(&service_for(account_id), USER)?;
     entry.set_password(key)?;
@@ -33,7 +43,14 @@ pub fn save_api_key_for(account_id: &str, key: &str) -> Result<(), StorageError>
 
 pub fn get_api_key_for(account_id: &str) -> Result<String, StorageError> {
     let entry = Entry::new(&service_for(account_id), USER)?;
-    Ok(entry.get_password()?)
+    match entry.get_password() {
+        Ok(k) => Ok(k),
+        Err(_) => {
+            // Legacy fallback after the product rename (old keys keep working).
+            let legacy = Entry::new(&legacy_service_for(account_id), USER)?;
+            legacy.get_password().map_err(StorageError::from)
+        }
+    }
 }
 
 pub fn delete_api_key_for(account_id: &str) -> Result<(), StorageError> {
@@ -96,8 +113,8 @@ mod tests {
             service_for_provider("acc-1"),
             format!("{SERVICE}:provider:acc-1")
         );
-        // A provider id can never shadow an account id (distinct prefixes).
         assert_ne!(service_for("acc-1"), service_for_provider("acc-1"));
         assert_ne!(service_for("default"), service_for_provider("default"));
+        assert_ne!(SERVICE, LEGACY_SERVICE);
     }
 }

@@ -63,7 +63,7 @@ Download the installer or portable exe from [Releases](https://github.com/Shirok
 
 - Stores metadata only (tokens, model, time, session, project); never stores prompts, responses or source code.
 - API Keys are kept in the Windows Credential Manager; never written to the database or uploaded.
-- Data is stored locally at `%APPDATA%\DeepSeekMonitor\data.db`.
+- Data is stored locally at `%APPDATA%\TokenPulse\data.db`.
 - The HTTP API and multi-device sync are off by default and must be enabled manually.
 
 ## Building from Source

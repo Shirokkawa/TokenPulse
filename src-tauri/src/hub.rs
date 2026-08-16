@@ -26,7 +26,7 @@ pub fn push(conn: &Connection, url: &str, secret: Option<&str>) -> Result<Snapsh
         let client = reqwest::Client::new();
         let mut req = client.post(&target).header("Content-Type", "application/json");
         if let Some(s) = secret {
-            req = req.header("x-token-monitor-secret", s);
+            req = req.header("x-tokenpulse-secret", s);
         }
         let resp = req.body(body).send().await.map_err(|e| e.to_string())?;
         if !resp.status().is_success() {
@@ -53,7 +53,7 @@ pub fn pull(conn: &Connection, url: &str, secret: Option<&str>) -> Result<Snapsh
         let client = reqwest::Client::new();
         let mut req = client.get(&target);
         if let Some(s) = secret {
-            req = req.header("x-token-monitor-secret", s);
+            req = req.header("x-tokenpulse-secret", s);
         }
         let resp = req.send().await.map_err(|e| e.to_string())?;
         if !resp.status().is_success() {

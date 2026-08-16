@@ -1,7 +1,7 @@
 //! Backup / restore for files TokenPulse auto-configures.
 //!
 //! Every modification stores a timestamped backup (original + modified
-//! content plus hashes) under %APPDATA%/DeepSeekMonitor/capture-backups/.
+//! content plus hashes) under %APPDATA%/TokenPulse/capture-backups/.
 //! Restore only overwrites the current file when it still matches the exact
 //! content TokenPulse wrote (modified_hash); if the user changed it since,
 //! we refuse to overwrite their changes.
@@ -32,7 +32,7 @@ pub enum RestoreOutcome {
     ReadError(String),
 }
 
-/// Default backup location: %APPDATA%/DeepSeekMonitor/capture-backups
+/// Default backup location: %APPDATA%/TokenPulse/capture-backups
 pub fn default_backup_dir() -> PathBuf {
     crate::logging::app_data_dir().join("capture-backups")
 }
