@@ -130,14 +130,22 @@ pub fn run() {
             // strips it whenever it reappears; it is a no-op when clean.
             {
                 let handle = app.handle().clone();
-                std::thread::spawn(move || loop {
-                    std::thread::sleep(std::time::Duration::from_secs(1));
-                    if let Some(win) = window::main_window(&handle) {
-                        window::reassert_borderless_if_needed(&win);
-                        // Keep the rounded region fresh even when no frame bit
-                        // reappeared (DPI / resize races can leave a stale
-                        // region that leaks white corners).
-                        window::apply_window_region(&win, true);
+                std::thread::spawn(move || {
+                    let mut tick: u32 = 0;
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                        tick += 1;
+                        if let Some(win) = window::main_window(&handle) {
+                            window::reassert_borderless_if_needed(&win);
+                            // Keep the rounded region fresh even when no frame
+                            // bit reappeared (DPI / resize races).
+                            window::apply_window_region(&win, true);
+                            // Periodic forensic snapshot: after an unfocus the
+                            // ghost appears; this captures its HWND within 5s.
+                            if tick % 5 == 0 {
+                                window::dump_style(&win, "periodic");
+                            }
+                        }
                     }
                 });
             }

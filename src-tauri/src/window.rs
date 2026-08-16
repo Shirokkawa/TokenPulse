@@ -4,13 +4,15 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::atomic::{AtomicU8, Ordering};
 use tauri::{AppHandle, Emitter, Manager};
 use windows::Win32::Graphics::Dwm::{
-    DwmSetWindowAttribute, DWMWA_NCRENDERING_POLICY, DWMWA_WINDOW_CORNER_PREFERENCE,
+    DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_NCRENDERING_ENABLED,
+    DWMWA_NCRENDERING_POLICY, DWMWA_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, CreateRoundRectRgn, SetWindowRgn, HRGN};
 use windows::Win32::{
     Foundation::{COLORREF, HWND, RECT},
     UI::WindowsAndMessaging::{
-        FindWindowExW, GetClassNameW, GetClientRect, GetWindowLongW, GetWindowRect,
+        FindWindowExW, GetClassNameW, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowTextW,
+        GetWindowThreadProcessId, IsWindowVisible, GetWindow, GW_HWNDFIRST, GW_HWNDNEXT,
         SetLayeredWindowAttributes, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE,
         LWA_ALPHA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
         WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_POPUP, WS_SIZEBOX,
@@ -138,15 +140,12 @@ pub fn reassert_borderless_if_needed(win: &tauri::WebviewWindow) {
             | 0x0080_0000 // WS_BORDER
             | 0x0040_0000; // WS_DLGFRAME
         let style = GetWindowLongW(hwnd, GWL_STYLE);
-        if style & FRAME_BITS != 0 {
+        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        if style & FRAME_BITS != 0 || ex & WS_EX_LAYERED.0 as i32 == 0 {
             crate::logging::info(&format!(
-                "borderless guard stripped native frame (style=0x{:08X})",
-                style
+                "borderless guard restored layered/frame (style=0x{style:08X} ex=0x{ex:08X})"
             ));
             make_borderless_popup(win);
-            // Re-clip the rounded region too: adding/removing a caption
-            // changes the non-client area, so the region must be re-applied
-            // against the current window rect or stale corners leak.
             apply_window_region(win, true);
         }
     }
@@ -282,14 +281,26 @@ fn make_borderless_popup(win: &tauri::WebviewWindow) {
         const WS_EX_WINDOWEDGE: i32 = 0x0000_0100;
         const WS_EX_DLGMODALFRAME: i32 = 0x0000_0001;
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        // ALWAYS keep WS_EX_LAYERED: tao strips it when the window is shown
+        // (it re-applies its own cached ex-style). Without layered the
+        // transparent window becomes opaque and the blurred content exposes a
+        // title-bar-like ghost behind the panel.
         let _ = SetWindowLongW(
             hwnd,
             GWL_EXSTYLE,
-            (ex | WS_EX_TOOLWINDOW.0 as i32)
+            (ex | WS_EX_TOOLWINDOW.0 as i32 | WS_EX_LAYERED.0 as i32)
                 & !(WS_EX_CLIENTEDGE
                     | WS_EX_WINDOWEDGE
                     | WS_EX_DLGMODALFRAME
                     | WS_EX_APPWINDOW.0 as i32),
+        );
+        // Re-establish the layered alpha immediately (LWA_ALPHA only applies
+        // while the window is layered).
+        let _ = SetLayeredWindowAttributes(
+            hwnd,
+            COLORREF(0),
+            CURRENT_ALPHA.load(Ordering::SeqCst),
+            LWA_ALPHA,
         );
         // Recalculate the non-client area so the client expands to the full
         // window (no leftover frame ring).
@@ -447,7 +458,9 @@ pub fn apply_focus_opacity(app: &AppHandle, focused: bool, settings: &AppSetting
     let _ = app.emit("focus-opacity", ratio);
 }
 
-/// Dump window style / ex-style / layered state (debugging the blur ghost).
+/// Dump the main window's style AND every top-level window owned by this
+/// process (debugging the blur ghost): the ghost may come from a hidden second
+/// frame/title window that renders behind the panel.
 pub fn dump_style(win: &tauri::WebviewWindow, tag: &str) {
     let handle = match win.window_handle() {
         Ok(h) => h,
@@ -459,8 +472,52 @@ pub fn dump_style(win: &tauri::WebviewWindow, tag: &str) {
     };
     let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) };
     let ex = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
+    let mut ncrender: i32 = -1;
+    let _ = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_NCRENDERING_ENABLED,
+            &mut ncrender as *mut i32 as *mut std::ffi::c_void,
+            std::mem::size_of::<i32>() as u32,
+        )
+    };
+    let mut corner: i32 = -1;
+    let _ = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &mut corner as *mut i32 as *mut std::ffi::c_void,
+            std::mem::size_of::<i32>() as u32,
+        )
+    };
     crate::logging::info(&format!(
-        "focus-style[{tag}] style=0x{style:08X} ex=0x{ex:08X} layered={}",
+        "focus-style[{tag}] main_style=0x{style:08X} ex=0x{ex:08X} layered={} ncrender={ncrender} corner={corner}",
         ex & WS_EX_LAYERED.0 as i32 != 0
     ));
+    let pid = std::process::id() as u32;
+    unsafe {
+        let mut h = GetWindow(hwnd, GW_HWNDFIRST).unwrap_or_default();
+        while !h.0.is_null() {
+            let mut wpid = 0u32;
+            let _ = GetWindowThreadProcessId(h, Some(&mut wpid as *mut u32));
+            if wpid == pid {
+                let mut title = [0u16; 256];
+                let tn = GetWindowTextW(h, &mut title);
+                let t = String::from_utf16_lossy(&title[..tn.max(0) as usize]);
+                let mut cls = [0u16; 128];
+                let cn = GetClassNameW(h, &mut cls);
+                let c = String::from_utf16_lossy(&cls[..cn.max(0) as usize]);
+                let mut r = RECT::default();
+                let _ = GetWindowRect(h, &mut r);
+                let st = GetWindowLongW(h, GWL_STYLE);
+                let xe = GetWindowLongW(h, GWL_EXSTYLE);
+                let vis = IsWindowVisible(h).as_bool();
+                crate::logging::info(&format!(
+                    "winlist[{tag}] hwnd={h:?} class='{c}' title='{t}' vis={vis} rect=({},{})-({},{}) style=0x{st:08X} ex=0x{xe:08X}",
+                    r.left, r.top, r.right, r.bottom
+                ));
+            }
+            h = GetWindow(h, GW_HWNDNEXT).unwrap_or_default();
+        }
+    }
 }
