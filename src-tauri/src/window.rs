@@ -1,8 +1,8 @@
-﻿//! Window helpers: show/hide/toggle and applying saved window settings.
+//! Window helpers: show/hide/toggle and applying saved window settings.
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
-use tauri::{AppHandle, Manager};
+use std::sync::atomic::{AtomicU8, Ordering};
+use tauri::{AppHandle, Emitter, Manager};
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_NCRENDERING_POLICY, DWMWA_WINDOW_CORNER_PREFERENCE,
 };
@@ -22,7 +22,6 @@ use crate::models::AppSettings;
 /// Current native window alpha (0-255) and an animation generation counter so
 /// a newer fade cancels any older in-flight fade.
 static CURRENT_ALPHA: AtomicU8 = AtomicU8::new(255);
-static ANIM_GEN: AtomicU64 = AtomicU64::new(0);
 
 pub fn main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("main")
@@ -422,56 +421,18 @@ fn set_native_alpha(win: &tauri::WebviewWindow, alpha: u8) {
     CURRENT_ALPHA.store(alpha, Ordering::SeqCst);
 }
 
-/// Smoothly fade the native window opacity from the current value to
-/// `target_alpha`. A newer call cancels any in-flight fade.
-pub fn animate_opacity(win: &tauri::WebviewWindow, target_alpha: u8) {
-    let handle = match win.window_handle() {
-        Ok(h) => h,
-        Err(_) => return,
-    };
-    let hwnd = match handle.as_raw() {
-        RawWindowHandle::Win32(h) => HWND(h.hwnd.get() as *mut _),
-        _ => return,
-    };
-    let gen = ANIM_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let from = CURRENT_ALPHA.load(Ordering::SeqCst);
-    if from == target_alpha {
-        return;
-    }
-    // HWND is not Send; carry the raw pointer as an integer into the thread.
-    let hwnd_ptr = hwnd.0 as isize;
-    std::thread::spawn(move || {
-        let hwnd = HWND(hwnd_ptr as *mut _);
-        // Short, uniform (linear) fade: opacity moves at constant speed so
-        // both focus and unfocus feel even (~120 ms total).
-        const STEPS: i32 = 8;
-        for i in 1..=STEPS {
-            if ANIM_GEN.load(Ordering::SeqCst) != gen {
-                return; // a newer fade started
-            }
-            let t = i as f64 / STEPS as f64;
-            let a =
-                (from as f64 + (target_alpha as f64 - from as f64) * t).round() as u8;
-            unsafe {
-                let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-                let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as i32);
-                let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), a, LWA_ALPHA);
-            }
-            CURRENT_ALPHA.store(a, Ordering::SeqCst);
-            std::thread::sleep(std::time::Duration::from_millis(15));
-        }
-    });
-}
-
-/// Focus/unfocus dimming per product rule: only when always-on-top is enabled.
-/// Focused = base opacity; unfocused = base - 5% when base <= 95%, or 90% when
-/// base > 95%, floored at 60%.
+/// Focus/unfocus dimming: keep the native alpha fixed at the user's setting
+/// and dim the WebView CONTENT via a `focus-opacity` event instead. Changing
+/// the native layered alpha (SetLayeredWindowAttributes) on every focus change
+/// can make DWM/tao re-draw the non-client frame — that is the title-bar ghost
+/// that appears on blur. Content opacity never touches the native frame.
 pub fn apply_focus_opacity(app: &AppHandle, focused: bool, settings: &AppSettings) {
     let Some(win) = main_window(app) else {
         return;
     };
+    set_window_opacity(&win, settings.opacity);
     if !settings.always_on_top {
-        set_window_opacity(&win, settings.opacity);
+        let _ = app.emit("focus-opacity", 1.0_f64);
         return;
     }
     let base = settings.opacity.clamp(0.0, 1.0);
@@ -482,5 +443,24 @@ pub fn apply_focus_opacity(app: &AppHandle, focused: bool, settings: &AppSetting
     } else {
         (base - 0.05).max(0.60)
     };
-    animate_opacity(&win, (target * 255.0).round() as u8);
+    let ratio = if base > 0.0 { (target / base).clamp(0.0, 1.0) } else { 1.0 };
+    let _ = app.emit("focus-opacity", ratio);
+}
+
+/// Dump window style / ex-style / layered state (debugging the blur ghost).
+pub fn dump_style(win: &tauri::WebviewWindow, tag: &str) {
+    let handle = match win.window_handle() {
+        Ok(h) => h,
+        Err(_) => return,
+    };
+    let hwnd = match handle.as_raw() {
+        RawWindowHandle::Win32(h) => HWND(h.hwnd.get() as *mut _),
+        _ => return,
+    };
+    let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) };
+    let ex = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
+    crate::logging::info(&format!(
+        "focus-style[{tag}] style=0x{style:08X} ex=0x{ex:08X} layered={}",
+        ex & WS_EX_LAYERED.0 as i32 != 0
+    ));
 }

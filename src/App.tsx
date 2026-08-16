@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { Activity, BarChart3, History, Settings2, Stethoscope, Table2, X } from "lucide-react";
 import { useAppState, type PageId } from "./hooks/useAppState";
 import { StatusIndicator } from "./components/StatusIndicator";
@@ -94,6 +95,21 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.size = app.settings.window_size || "normal";
   }, [app.settings.window_size]);
+
+  // Focus dimming is done on the WebView CONTENT (event from Rust) so the
+  // native layered alpha never changes on focus/blur — that is what triggered
+  // the title-bar ghost behind the panel.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<number>("focus-opacity", (e) => {
+      document.documentElement.style.opacity = String(e.payload);
+    }).then((u) => {
+      unlisten = u;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   // At 100% opacity the panel must be fully opaque (no see-through): the
   // glass background is swapped for the solid one.

@@ -1,4 +1,4 @@
-﻿mod commands;
+mod commands;
 mod accounts;
 mod capture;
 mod database;
@@ -396,6 +396,9 @@ pub fn run() {
                       let conn = app_state.db.conn.lock().unwrap();
                       settings::load(&conn).unwrap_or_default()
                   };
+                  if let Some(win) = window::main_window(app) {
+                      window::dump_style(&win, if *focused { "focus" } else { "blur-before" });
+                  }
                   window::apply_focus_opacity(app, *focused, &settings);
                   // tao can re-apply a native caption asynchronously after a
                   // focus change (the white "TokenPulse" bar that pops up on
@@ -407,6 +410,7 @@ pub fn run() {
                           std::thread::sleep(std::time::Duration::from_millis(350));
                           if let Some(win) = window::main_window(&app2) {
                               window::reassert_borderless(&win);
+                              window::dump_style(&win, "blur-after");
                           }
                       });
                   }
