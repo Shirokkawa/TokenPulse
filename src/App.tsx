@@ -147,12 +147,12 @@ export default function App() {
           <button
             type="button"
             className="icon-btn"
-            title="设置"
+            title={t(lang, "app.settings")}
             onClick={() => app.setPage("settings")}
           >
             <Settings2 size={14} />
           </button>
-          <button type="button" className="icon-btn" title="最小化到托盘" onClick={hideWindow}>
+          <button type="button" className="icon-btn" title={t(lang, "app.minimizeTray")} onClick={hideWindow}>
             <X size={14} />
           </button>
         </div>
@@ -160,7 +160,7 @@ export default function App() {
 
       <main className="content">
         {!app.ready ? (
-          <div className="loading">加载中…</div>
+          <div className="loading">{t(lang, "common.loading")}</div>
         ) : (
           <>
             {app.page === "overview" && <Overview app={app} />}

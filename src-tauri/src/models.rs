@@ -232,6 +232,13 @@ pub struct BackfillResult {
     pub updated_records: i64,
 }
 
+/// Result of applying user-confirmed model alias corrections.
+#[derive(Debug, Clone, Serialize)]
+pub struct ModelAliasResult {
+    /// usage_records whose canonical model + cost were recomputed.
+    pub updated_records: i64,
+}
+
 /// One bucket of the "why is Cost N/A" health summary.
 #[derive(Debug, Clone, Serialize)]
 pub struct CostHealthItem {

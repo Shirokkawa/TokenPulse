@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import type { AppStateApi } from "../hooks/useAppState";
 import type { SessionSummary, UsageRecord } from "../types";
 import { formatAggregateCost } from "../services/costFormat";
@@ -18,26 +18,19 @@ function shortSessionId(id: string | null): string {
 /** Human label for an attribution confidence value (high/medium/low/unknown). */
 function confidenceLabel(c: string, lang: Lang): string {
   switch ((c || "").toLowerCase()) {
-    case "high":
-      return lang === "zh" ? "高" : lang === "ja" ? "高" : lang === "ko" ? "높음" : "High";
-    case "medium":
-      return lang === "zh" ? "中" : lang === "ja" ? "中" : lang === "ko" ? "중간" : "Medium";
-    case "low":
-      return lang === "zh" ? "低" : lang === "ja" ? "低" : lang === "ko" ? "낮음" : "Low";
-    default:
-      return lang === "zh" ? "未知" : lang === "ja" ? "不明" : lang === "ko" ? "알 수 없음" : "Unknown";
+    case "high": return t(lang, "conf.high");
+    case "medium": return t(lang, "conf.medium");
+    case "low": return t(lang, "conf.low");
+    default: return t(lang, "conf.unknown");
   }
 }
 
 /** Human label for an attribution source (git_root / workspace_cwd / ...). */
 function sourceLabel2(s: string, lang: Lang): string {
   switch ((s || "").toLowerCase()) {
-    case "git_root":
-      return lang === "zh" ? "Git 仓库" : "Git repository";
-    case "workspace_cwd":
-      return lang === "zh" ? "工作目录" : "Workspace";
-    default:
-      return s;
+    case "git_root": return t(lang, "src.gitRepo");
+    case "workspace_cwd": return t(lang, "src.workspace");
+    default: return s;
   }
 }
 
@@ -83,6 +76,8 @@ function SessionDetail({
       currency: s.currency,
     },
     currency,
+    undefined,
+    lang,
   );
   const models = s.models.split(",").map((m) => m.trim()).filter(Boolean).slice(0, 4);
   const sources = s.sources.split(",").map((x) => x.trim()).filter(Boolean);
@@ -129,11 +124,11 @@ function SessionDetail({
             s.workspace_root || s.repository_root || s.project_name || undefined
           }
         >
-          项目：<strong>{s.project_name ?? "Unknown"}</strong>
+          {t(lang, "sessions.project")}<strong>{s.project_name ?? "Unknown"}</strong>
         </span>
         {s.attribution_confidence && (
           <span>
-            归因可信度:{" "}
+            {t(lang, "sessions.attrConfidence")}<strong>{confidenceLabel(s.attribution_confidence, lang)}</strong>
             <strong>{confidenceLabel(s.attribution_confidence, lang)}</strong>
           </span>
         )}
@@ -141,14 +136,14 @@ function SessionDetail({
         {s.workspace_root && <span>Workspace: <strong>{s.workspace_root}</strong></span>}
         {s.attribution_source && (
           <span>
-            归因来源: <strong>{sourceLabel2(s.attribution_source, lang)}</strong>
+            {t(lang, "sessions.attrSource")}<strong>{sourceLabel2(s.attribution_source, lang)}</strong>
           </span>
         )}
-        <span>来源: <strong>{sources.length ? sources.map(usageSourceLabel).join(", ") : "—"}</strong></span>
-        {models.length > 0 && <span>模型: <strong>{models.join(", ")}</strong></span>}
+        <span>{t(lang, "sessions.source")}<strong>{sources.length ? sources.map(usageSourceLabel).join(", ") : "—"}</strong></span>
+        {models.length > 0 && <span>{t(lang, "sessions.models")}<strong>{models.join(", ")}</strong></span>}
         {s.unpriced_request_count > 0 && (
           <span className="session-cost-sub">
-            其中 {s.unpriced_request_count} 个请求没有可用价格
+            {t(lang, "sessions.unpriced").replace("{n}", String(s.unpriced_request_count))}
           </span>
         )}
       </div>
@@ -163,10 +158,10 @@ function SessionDetail({
         ) : (
           <div className="session-request-list">
             {records.map((r) => (
-              <RequestRow key={r.id} r={r} currency={currency} />
+              <RequestRow key={r.id} r={r} currency={currency} lang={lang} />
             ))}
             {records.length >= 200 && (
-              <p className="empty-note">仅显示最近 200 条请求。</p>
+              <p className="empty-note">{t(lang, "sessions.showLimit")}</p>
             )}
           </div>
         )}
@@ -175,7 +170,7 @@ function SessionDetail({
   );
 }
 
-function RequestRow({ r, currency }: { r: UsageRecord; currency: string }) {
+function RequestRow({ r, currency, lang }: { r: UsageRecord; currency: string; lang: Lang }) {
   const cost = formatAggregateCost(
     {
       estimated_cost: r.estimated_cost ?? 0,
@@ -184,6 +179,8 @@ function RequestRow({ r, currency }: { r: UsageRecord; currency: string }) {
       currency: r.currency,
     },
     currency,
+    undefined,
+    lang,
   );
   const rid = r.request_id.length > 16 ? `${r.request_id.slice(0, 8)}…${r.request_id.slice(-6)}` : r.request_id;
   return (
@@ -262,7 +259,7 @@ export function Sessions({ app }: { app: AppStateApi }) {
           <button
             type="button"
             className="icon-btn"
-            title="刷新"
+            title={t(lang, "common.refresh")}
             onClick={() => void app.loadSessions(sinceDays(range))}
           >
             <span className={app.sessionsLoading ? "spin" : ""}>↻</span>
@@ -334,6 +331,8 @@ export function Sessions({ app }: { app: AppStateApi }) {
                   currency: s.currency,
                 },
                 app.settings.currency,
+                undefined,
+                lang,
               );
               const isSel = selected === s;
               return (
@@ -360,7 +359,7 @@ export function Sessions({ app }: { app: AppStateApi }) {
                         </span>
                       )}
                       <span className="session-row-time">
-                        {formatDateTime(s.last_activity_at)} · {formatAgo(s.last_activity_at)}
+                        {formatDateTime(s.last_activity_at)} · {formatAgo(s.last_activity_at, lang)}
                       </span>
                     </span>
                     <span className="session-row-tokens">{formatTokens(s.total_tokens)}</span>

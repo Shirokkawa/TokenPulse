@@ -110,15 +110,16 @@ export function formatDateTime(iso: string | null | undefined): string {
 }
 
 /** Relative time e.g. "12 seconds ago" / "5 minutes ago" */
-export function formatAgo(iso: string | null | undefined, now = Date.now()): string {
-  if (!iso) return "never";
-  const t = new Date(iso).getTime();
-  if (Number.isNaN(t)) return "unknown";
-  const diff = Math.max(0, Math.floor((now - t) / 1000));
-  if (diff < 60) return `${diff} 秒前`;
-  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
-  return `${Math.floor(diff / 86400)} 天前`;
+import { t, type Lang } from "../i18n";
+export function formatAgo(iso: string | null | undefined, lang: Lang = "zh", now = Date.now()): string {
+  if (!iso) return t(lang, "time.never");
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return t(lang, "time.unknown");
+  const diff = Math.max(0, Math.floor((now - ts) / 1000));
+  if (diff < 60) return t(lang, "time.secondsAgo").replace("{n}", String(diff));
+  if (diff < 3600) return t(lang, "time.minutesAgo").replace("{n}", String(Math.floor(diff / 60)));
+  if (diff < 86400) return t(lang, "time.hoursAgo").replace("{n}", String(Math.floor(diff / 3600)));
+  return t(lang, "time.daysAgo").replace("{n}", String(Math.floor(diff / 86400)));
 }
 
 /** Render a number with full grouping, used in tooltips. */

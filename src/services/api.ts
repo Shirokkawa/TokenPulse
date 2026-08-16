@@ -1,4 +1,4 @@
-﻿import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSettings,
   AccountView,
@@ -172,6 +172,10 @@ export const api = {
   getWslStatus: () => call<WslInfo>("get_wsl_status"),
   getPricing: () => call<PricingEntry[]>("get_pricing"),
   savePricing: (entries: PricingEntry[]) => call<void>("save_pricing", { entries }),
+  getModelAliases: () => call<Record<string, string>>("get_model_aliases"),
+  getRecordedModels: () => call<string[]>("get_recorded_models"),
+  saveModelAliases: (aliases: Record<string, string>) =>
+    call<{ updated_records: number }>("save_model_aliases", { aliases }),
 
   // ---------- Usage / stats ----------
   getUsageStats: (period: UsagePeriod) =>

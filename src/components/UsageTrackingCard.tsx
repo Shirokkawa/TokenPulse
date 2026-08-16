@@ -64,7 +64,7 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
       } catch {
         app.pushToast({
           kind: "error",
-          text: `复制失败，请手动记录：${url}`,
+          text: t(lang, "ut.copyFail").replace("{url}", url),
         });
       }
     }
@@ -73,13 +73,13 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
   const confirmConfigure = async (tool: ToolDetection) => {
     const ok = await ask(
       [
-        `TokenPulse 可以帮你把 ${tool.display_name} 的 API 请求接入 TokenPulse。`,
+        t(lang, "ut.confirmIntro").replace("{tool}", tool.display_name),
         "",
-        "原配置会自动备份，之后可一键恢复。",
-        "不会修改你的 API Key 或登录信息。",
+        t(lang, "ut.confirmBackup"),
+        t(lang, "ut.confirmSafe"),
       ].join("\n"),
       {
-        title: `自动配置 ${tool.display_name}`,
+        title: t(lang, "ut.confirmTitle").replace("{tool}", tool.display_name),
         kind: "info",
         okLabel: t(lang, "ut.configure"),
         cancelLabel: t(lang, "common.cancel"),
@@ -90,9 +90,9 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
 
   const confirmRestore = async (tool: ToolDetection) => {
     const ok = await ask(
-      `将使用 TokenPulse 的备份恢复 ${tool.display_name} 的原始配置。\n仅当该文件未被你手动修改过时才会自动恢复。`,
+      t(lang, "ut.restoreIntro").replace("{tool}", tool.display_name),
       {
-        title: `恢复 ${tool.display_name} 配置`,
+        title: t(lang, "ut.restoreTitle").replace("{tool}", tool.display_name),
         kind: "warning",
         okLabel: t(lang, "ut.restore"),
         cancelLabel: t(lang, "common.cancel"),
@@ -110,7 +110,7 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
         <button
           type="button"
           className="icon-btn"
-          title="立即扫描本地用量"
+          title={t(lang, "ut.scanNow")}
           onClick={() => void run("__scan__", () => app.scanTranscripts())}
           disabled={busy !== null}
         >
@@ -159,7 +159,7 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
       <div className="capture-tools">
         {tools.map((tool) => {
           const status = toolRowStatus(tool, lang);
-          const reason = toolReason(tool);
+          const reason = toolReason(tool, lang);
           const isBusy = busy === tool.tool_id;
           const showCopy = tool.installed && tool.preferred_method === "manual";
           const showConfigure =
@@ -180,7 +180,7 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
                     className="capture-btn"
                     disabled={isBusy}
                     onClick={() => void confirmConfigure(tool)}
-                    title="自动配置（需确认，先备份）"
+                    title={t(lang, "ut.configureHint")}
                   >
                     <Wand2 size={12} /> {t(lang, "ut.configure")}
                   </Button>
@@ -190,7 +190,7 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
                     variant="secondary"
                     className="capture-btn"
                     onClick={() => void copyAddress()}
-                    title="复制 API 地址"
+                    title={t(lang, "ut.copyAddress")}
                   >
                     {t(lang, "ut.copyAddress")}
                   </Button>
@@ -201,7 +201,7 @@ export function UsageTrackingCard({ app }: { app: AppStateApi }) {
                     className="capture-btn"
                     disabled={isBusy}
                     onClick={() => void confirmRestore(tool)}
-                    title="从 TokenPulse 备份恢复"
+                    title={t(lang, "ut.restoreHint")}
                   >
                     <RotateCcw size={12} /> {t(lang, "ut.restore")}
                   </Button>

@@ -1,4 +1,4 @@
-import type { UsageStats } from "../types";
+﻿import type { UsageStats } from "../types";
 import {
   confidenceLabel,
   formatAggregateCost,
@@ -22,13 +22,13 @@ export function CostSummary({
   lang?: string;
 }) {
   const L = normalizeLang(lang);
-  const todayCost = formatAggregateCost(today, currency, rates);
-  const monthCost = formatAggregateCost(month, currency, rates);
+  const todayCost = formatAggregateCost(today, currency, rates, L);
+  const monthCost = formatAggregateCost(month, currency, rates, L);
   return (
-    <Card title="费用">
+    <Card title={t(L, "common.cost")}>
       <div className="cost-grid">
-        <CostItem label="今日" display={todayCost} />
-        <CostItem label="本月" display={monthCost} />
+        <CostItem label={t(L, "ov.today")} display={todayCost} />
+        <CostItem label={t(L, "ov.month")} display={monthCost} />
       </div>
       <p className="cost-note">{t(L, "cost.note")}</p>
     </Card>

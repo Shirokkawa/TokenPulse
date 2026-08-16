@@ -1,4 +1,4 @@
-import { RefreshCw, TriangleAlert } from "lucide-react";
+﻿import { RefreshCw, TriangleAlert } from "lucide-react";
 import type { AppStateApi } from "../hooks/useAppState";
 import { BalanceCard } from "../components/BalanceCard";
 import { CostSummary } from "../components/CostSummary";
@@ -58,8 +58,8 @@ export function Overview({ app }: { app: AppStateApi }) {
         <div className="offline-banner">
           <TriangleAlert size={13} />
           <span>
-            ⚠ 无法刷新
-            {lastSuccess ? `，显示 ${formatAgo(lastSuccess)} 的成功数据` : ""}
+            ⚠ {t(lang, "ov.refreshFail")}
+            {lastSuccess ? t(lang, "ov.showStale").replace("{ago}", formatAgo(lastSuccess, lang)) : ""}
           </span>
         </div>
       )}
@@ -106,7 +106,7 @@ export function Overview({ app }: { app: AppStateApi }) {
             className="usage-status-action"
             onClick={() => void app.saveSettings({ ...settings, onboarded: true })}
           >
-            知道了
+            {t(lang, "ov.gotIt")}
           </Button>
         </div>
       )}
@@ -122,9 +122,9 @@ export function Overview({ app }: { app: AppStateApi }) {
           case "usage":
             return (
               <div key={k} className="page-grid">
-                <UsageCard title="今日" stats={stats.today} currency={settings.currency} rates={rates} />
+                <UsageCard title={t(lang, "ov.today")} stats={stats.today} currency={settings.currency} rates={rates} lang={lang} />
                 <UsageCard
-                  title="本月"
+                  title={t(lang, "ov.month")}
                   stats={stats.this_month}
                   showCost
                   currency={settings.currency}
@@ -233,10 +233,10 @@ export function Overview({ app }: { app: AppStateApi }) {
           {lastRefreshAt ? (
             <>
               Updated <strong>{formatTime(lastRefreshAt)}</strong>
-              <span className="updated-ago">（{formatAgo(lastRefreshAt)}）</span>
+              <span className="updated-ago">{t(lang, "ov.updatedAgo").replace("{ago}", formatAgo(lastRefreshAt, lang))}</span>
             </>
           ) : (
-            "未刷新"
+            t(lang, "ov.notRefreshed")
           )}
         </div>
         <Button
@@ -244,7 +244,7 @@ export function Overview({ app }: { app: AppStateApi }) {
           onClick={() => void refreshAll()}
           disabled={balanceLoading}
           className="refresh-btn"
-          title="立即刷新"
+          title={t(lang, "ov.refreshNow")}
         >
           <RefreshCw size={14} className={balanceLoading ? "spin" : ""} />
         </Button>
@@ -282,7 +282,7 @@ function ProviderStatusRow({
       <span className="provider-status-label">{t(lang, meta.label)}</span>
       {lastSuccess && (
         <span className="provider-status-since">
-          {t(lang, "ov.lastSuccess").replace("{ago}", formatAgo(lastSuccess))}
+          {t(lang, "ov.lastSuccess").replace("{ago}", formatAgo(lastSuccess, lang))}
         </span>
       )}
     </div>
@@ -310,8 +310,8 @@ function TopModelsCard({
   return (
     <div className="overview-card">
       <div className="overview-card-head">
-          <span>热门模型</span>
-        <button type="button" className="icon-btn" title="查看全部模型" onClick={onOpen}>
+          <span>{t(lang, "ov.topModels")}</span>
+        <button type="button" className="icon-btn" title={t(lang, "ov.viewAllModels")} onClick={onOpen}>
           →
         </button>
       </div>
@@ -324,6 +324,7 @@ function TopModelsCard({
               { ...m, currency },
               currency,
               rates,
+              lang,
             );
             return (
               <div key={m.model} className="top-model-row">
@@ -357,7 +358,7 @@ function RecentActivityCard({
   return (
     <div className="overview-card">
       <div className="overview-card-head">
-          <span>最近活动</span>
+          <span>{t(lang, "ov.recent")}</span>
       </div>
       {records.length === 0 ? (
               <p className="empty-note">{t(lang, "ov.noUsage")}</p>
@@ -373,6 +374,7 @@ function RecentActivityCard({
               },
               currency,
               rates,
+              lang,
             );
             return (
               <div key={r.id} className="recent-row" title={r.request_id}>

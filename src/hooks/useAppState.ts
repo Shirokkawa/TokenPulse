@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -11,7 +11,7 @@ import { mergeSettings } from "../services/storage";
 import { EMPTY_SERIES, EMPTY_STATS } from "../services/usage";
 import { computeUsageStatus, type UsageStatusResult } from "../services/usageStatus";
 import { adaptiveIntervalMinutes } from "../services/adaptive";
-import { normalizeLang } from "../i18n";
+import { normalizeLang, t } from "../i18n";
 import type {
   AppSettings,
   AccountView,
@@ -138,6 +138,7 @@ export function useAppState() {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  const lang = normalizeLang(state.settings.language);
 
   const pushToast = useCallback((toast: Omit<ToastMessage, "id">) => {
     const full = { ...toast } as ToastMessage;
@@ -309,7 +310,7 @@ export function useAppState() {
           },
           balanceLoading: false,
         }));
-        pushToast({ kind: "error", text: `刷新失败：${msg}` });
+        pushToast({ kind: "error", text: t(lang, "toast.refreshFail").replace("{msg}", msg) });
       }
     },
     [pushToast],
@@ -388,12 +389,12 @@ export function useAppState() {
       try {
         await api.addAccount(name, apiKey);
         await loadAccounts();
-        pushToast({ kind: "success", text: "已添加账号" });
+      pushToast({ kind: "success", text: t(lang, "toast.accountAdded") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `添加账号失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.accountAddFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -407,11 +408,11 @@ export function useAppState() {
         await api.removeAccount(accountId);
         await loadAccounts();
         await loadEverything();
-        pushToast({ kind: "info", text: "账号已删除" });
+      pushToast({ kind: "info", text: t(lang, "toast.accountDeleted") });
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `删除失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.accountDeleteFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
       }
     },
@@ -427,11 +428,11 @@ export function useAppState() {
         const keyStatus = await api.getApiKeyStatus();
         setState((s) => ({ ...s, hasKey: keyStatus.has_key }));
         void refreshBalance(false);
-        pushToast({ kind: "success", text: "已切换活跃账号" });
+      pushToast({ kind: "success", text: t(lang, "toast.accountSwitched") });
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `切换失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.accountSwitchFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
       }
     },
@@ -448,12 +449,12 @@ export function useAppState() {
       try {
         const def = await api.addProvider(name, apiType, baseUrl, defaultModel);
         await loadProviders();
-        pushToast({ kind: "success", text: `已添加 Provider：${def.name}` });
+      pushToast({ kind: "success", text: t(lang, "toast.providerAdded").replace("{name}", def.name) });
         return def;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `添加 Provider 失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.providerAddFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return null;
       }
@@ -473,7 +474,7 @@ export function useAppState() {
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `更新 Provider 失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.providerUpdateFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -486,12 +487,12 @@ export function useAppState() {
       try {
         await api.removeProvider(id);
         await loadProviders();
-        pushToast({ kind: "info", text: "Provider 已删除" });
+      pushToast({ kind: "info", text: t(lang, "toast.providerDeleted") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `删除 Provider 失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.providerDeleteFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -504,12 +505,12 @@ export function useAppState() {
       try {
         await api.saveProviderApiKey(providerId, key);
         await loadProviders();
-        pushToast({ kind: "success", text: "Provider API Key 已保存到凭据管理器" });
+      pushToast({ kind: "success", text: t(lang, "toast.providerKeySaved") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `保存 Provider Key 失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.providerKeySaveFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -522,12 +523,12 @@ export function useAppState() {
       try {
         await api.clearProviderApiKey(providerId);
         await loadProviders();
-        pushToast({ kind: "info", text: "Provider API Key 已清除" });
+      pushToast({ kind: "info", text: t(lang, "toast.providerKeyCleared") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `清除 Provider Key 失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.providerKeyClearFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -542,7 +543,7 @@ export function useAppState() {
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `测试连接失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.providerTestFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return null;
       }
@@ -555,12 +556,12 @@ export function useAppState() {
       try {
         const models = await api.refreshCustomProviderModels(providerId);
         await loadProviders();
-        pushToast({ kind: "success", text: `已拉取 ${models.length} 个模型（可在 Pricing 中定价）` });
+      pushToast({ kind: "success", text: t(lang, "toast.modelsPulled").replace("{n}", String(models.length)) });
         return models;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `拉取模型失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.modelsPullFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return null;
       }
@@ -573,12 +574,12 @@ export function useAppState() {
       try {
         await api.addSubscription(input);
         await loadSubscriptions();
-        pushToast({ kind: "success", text: "订阅已添加" });
+      pushToast({ kind: "success", text: t(lang, "toast.subAdded") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `添加订阅失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.subAddFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -591,12 +592,12 @@ export function useAppState() {
       try {
         await api.updateSubscription(id, patch);
         await loadSubscriptions();
-        pushToast({ kind: "success", text: "订阅已更新" });
+      pushToast({ kind: "success", text: t(lang, "toast.subUpdated") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `更新订阅失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.subUpdateFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -609,12 +610,12 @@ export function useAppState() {
       try {
         await api.removeSubscription(id);
         await loadSubscriptions();
-        pushToast({ kind: "info", text: "订阅已删除" });
+      pushToast({ kind: "info", text: t(lang, "toast.subDeleted") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `删除订阅失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.subDeleteFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -627,7 +628,7 @@ export function useAppState() {
       const result = await api.backfillResolve();
       pushToast({
         kind: "success",
-        text: `已重新解析 ${result.updated_records} 条历史记录的 Provider/模型`,
+        text: t(lang, "toast.backfillDone").replace("{n}", String(result.updated_records)),
       });
       void refreshAll();
       void loadCostHealth();
@@ -635,7 +636,7 @@ export function useAppState() {
     } catch (e) {
       pushToast({
         kind: "error",
-        text: `重新解析失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.backfillFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
       });
       return null;
     }
@@ -646,17 +647,17 @@ export function useAppState() {
       const results = await api.scanTranscripts();
       const newTotal = results.reduce((n, r) => n + r.new_records, 0);
       if (newTotal > 0) {
-        pushToast({ kind: "success", text: `已导入 ${newTotal} 条本地用量记录` });
+      pushToast({ kind: "success", text: t(lang, "toast.importedRecords").replace("{n}", String(newTotal)) });
         void refreshAll();
       } else {
-        pushToast({ kind: "info", text: "没有新的本地用量记录" });
+      pushToast({ kind: "info", text: t(lang, "toast.noNewRecords") });
       }
       void refreshCaptureStatus();
       return results;
     } catch (e) {
       pushToast({
         kind: "error",
-        text: `扫描失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.scanFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
       });
       return [];
     }
@@ -676,7 +677,7 @@ export function useAppState() {
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `自动配置失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.configureFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return null;
       }
@@ -698,7 +699,7 @@ export function useAppState() {
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `恢复失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.restoreFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return null;
       }
@@ -710,12 +711,12 @@ export function useAppState() {
     try {
       const status = await api.setProxyEnabled(true);
       setState((s) => ({ ...s, proxy: status }));
-      pushToast({ kind: "success", text: "Proxy 已启动" });
+      pushToast({ kind: "success", text: t(lang, "toast.proxyStarted") });
       return true;
     } catch (e) {
       pushToast({
         kind: "error",
-        text: `Proxy 启动失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.proxyStartFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
       });
       return false;
     }
@@ -768,7 +769,7 @@ export function useAppState() {
       } catch (e) {
         if (cancelled) return;
         const msg = e instanceof Error ? e.message : String(e);
-        pushToast({ kind: "error", text: `初始化失败：${msg}` });
+      pushToast({ kind: "error", text: t(lang, "toast.initFail").replace("{msg}", msg) });
         setState((s) => ({ ...s, ready: true }));
       }
     })();
@@ -867,12 +868,12 @@ export function useAppState() {
         setState((s) => ({ ...s, settings: merged }));
         await api.saveSettings(merged, ++settingsMutationSeq);
         void refreshBackground(fileName);
-        pushToast({ kind: "success", text: "背景图片已设置" });
+      pushToast({ kind: "success", text: t(lang, "toast.bgSet") });
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `背景设置失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.bgSetFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -887,11 +888,11 @@ export function useAppState() {
       setState((s) => ({ ...s, settings: merged }));
       await api.saveSettings(merged, ++settingsMutationSeq);
       setState((s) => ({ ...s, bgUrl: null }));
-      pushToast({ kind: "info", text: "背景图片已移除" });
+      pushToast({ kind: "info", text: t(lang, "toast.bgRemoved") });
     } catch (e) {
       pushToast({
         kind: "error",
-        text: `移除背景失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.bgRemoveFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
       });
     }
   }, [pushToast]);
@@ -901,13 +902,13 @@ export function useAppState() {
       try {
         await api.saveApiKey(key);
         setState((s) => ({ ...s, hasKey: true }));
-        pushToast({ kind: "success", text: "API Key 已安全保存" });
+      pushToast({ kind: "success", text: t(lang, "toast.keySaved") });
         void refreshBalance(false);
         return true;
       } catch (e) {
         pushToast({
           kind: "error",
-          text: `保存失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "toast.keySaveFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         });
         return false;
       }
@@ -918,7 +919,7 @@ export function useAppState() {
   const clearApiKey = useCallback(async () => {
     await api.clearApiKey();
     setState((s) => ({ ...s, hasKey: false, balance: null }));
-    pushToast({ kind: "info", text: "API Key 已清除" });
+      pushToast({ kind: "info", text: t(lang, "toast.keyCleared") });
   }, [pushToast]);
 
   const testConnection = useCallback(

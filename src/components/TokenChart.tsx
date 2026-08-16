@@ -10,6 +10,7 @@ import {
 import type { SeriesPoint } from "../types";
 import { formatExact, formatTokens } from "../services/format";
 import { Card } from "./ui";
+import { normalizeLang, t } from "../i18n";
 
 const RANGES = [
   { label: "1h", mode: "hourly", count: 1 },
@@ -47,11 +48,14 @@ export function TokenChart({
   series,
   range,
   onRange,
+  lang = "zh",
 }: {
   series: SeriesPoint[];
   range: { mode: "hourly" | "daily"; count: number };
   onRange: (mode: "hourly" | "daily", count: number) => void;
+  lang?: string;
 }) {
+  const L = normalizeLang(lang);
   const data = series.map((p) => ({
     ...p,
     label: p.label,
@@ -60,7 +64,7 @@ export function TokenChart({
 
   return (
     <Card
-      title="Token 用量"
+      title={t(L, "chart.title")}
       right={
         <div className="chart-ranges">
           {RANGES.map((r) => {
@@ -80,7 +84,7 @@ export function TokenChart({
     >
       <div className="chart">
         {data.length === 0 ? (
-          <div className="chart-empty">暂无 Token 数据</div>
+          <div className="chart-empty">{t(L, "chart.empty")}</div>
         ) : (
           <ResponsiveContainer width="100%" height={110}>
             <AreaChart data={data} margin={{ top: 6, right: 4, left: 4, bottom: 0 }}>

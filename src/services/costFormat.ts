@@ -1,4 +1,5 @@
 import { convertAmount, formatMoney, type RatesMap } from "./format";
+import { t, type Lang } from "../i18n";
 
 export type CostConfidence = "exact" | "estimated" | "unknown";
 
@@ -67,20 +68,20 @@ export function costNaReason(input: {
   model: string | null | undefined;
   model_canonical: string | null | undefined;
   cost_source?: string | null;
-}): string {
+}, lang: Lang = "zh"): string {
   const provider = input.provider_resolved;
   const model = input.model || input.model_canonical;
   const source = (input.cost_source || "").toLowerCase();
   if (source === "unknown") {
-    return "Legacy 历史成本未知";
+    return t(lang, "cost.legacyUnknown");
   }
   if (!provider) {
-    return "Provider 未能可靠识别，无法匹配价格。可在 Settings → Pricing 手动配置。";
+    return t(lang, "cost.providerUnknown");
   }
   if (!model) {
-    return "模型未识别，无法匹配价格。";
+    return t(lang, "cost.modelUnknown");
   }
-  return "已识别 Provider/模型，但未配置可用价格（示例价格不会当作真实成本）。请在 Settings → Pricing 添加该模型价格。";
+  return t(lang, "cost.pricingMissing");
 }
 
 /**
@@ -93,6 +94,7 @@ export function formatCost(
   currency = "CNY",
   displayCurrency?: string,
   rates?: RatesMap,
+  lang: Lang = "zh",
 ): CostDisplay {
   const source = (costSource || "").toLowerCase();
   if (source === "unknown") {
@@ -101,7 +103,7 @@ export function formatCost(
       text: "Unknown pricing",
       note: "Legacy / Unknown cost",
       confidence: "unknown",
-      reason: "Legacy 历史成本未知",
+      reason: t(lang, "cost.legacyUnknown"),
     };
   }
   if (value == null || source === "unavailable") {
@@ -128,9 +130,9 @@ export function formatCost(
       : formatMoney(value, currency);
   const convertedNote =
     converted != null
-      ? `${note} (按参考汇率 ${(currency || "CNY").toUpperCase()} → ${(displayCurrency as string).toUpperCase()})`
+      ? `${note}${t(lang, "cost.convertedNote").replace("{from}", (currency || "CNY").toUpperCase()).replace("{to}", (displayCurrency as string).toUpperCase())}`
       : mismatch
-        ? `${note} (${currency}，未配置汇率不换算)`
+        ? `${note}${t(lang, "cost.noRateNote").replace("{cur}", currency)}`
         : note;
   return {
     kind: "value",
@@ -139,9 +141,9 @@ export function formatCost(
     confidence,
     reason:
       converted != null
-        ? `已按参考汇率从 ${(currency || "CNY").toUpperCase()} 换算为 ${(displayCurrency as string).toUpperCase()}。`
+        ? t(lang, "cost.convertedReason").replace("{from}", (currency || "CNY").toUpperCase()).replace("{to}", (displayCurrency as string).toUpperCase())
         : mismatch
-          ? `记录货币 ${currency} ≠ 显示货币 ${displayCurrency}，无可靠汇率，显示原始货币。`
+          ? t(lang, "cost.noRateReason").replace("{from}", currency).replace("{to}", displayCurrency)
           : undefined,
   };
 }
@@ -156,7 +158,7 @@ export function formatAggregateCost(stats: {
   priced_request_count: number;
   unpriced_request_count: number;
   currency: string;
-}, displayCurrency?: string, rates?: RatesMap): CostDisplay {
+}, displayCurrency?: string, rates?: RatesMap, lang: Lang = "zh"): CostDisplay {
   const unpriced = Math.max(0, stats.unpriced_request_count || 0);
   const priced = Math.max(0, stats.priced_request_count || 0);
   const sub =
@@ -189,16 +191,16 @@ export function formatAggregateCost(stats: {
         : formatMoney(stats.estimated_cost, stats.currency),
     note:
       converted != null
-        ? `${note} (按参考汇率 ${stats.currency.toUpperCase()} → ${(displayCurrency as string).toUpperCase()})`
+        ? `${note}${t(lang, "cost.convertedNote").replace("{from}", stats.currency.toUpperCase()).replace("{to}", (displayCurrency as string).toUpperCase())}`
         : mismatch
-          ? `${note} (${stats.currency}，未配置汇率不换算)`
+          ? `${note}${t(lang, "cost.noRateNote").replace("{cur}", stats.currency)}`
           : note,
     confidence,
     reason:
       converted != null
-        ? `已按参考汇率从 ${stats.currency.toUpperCase()} 换算为 ${(displayCurrency as string).toUpperCase()}。`
+        ? t(lang, "cost.convertedReason").replace("{from}", stats.currency.toUpperCase()).replace("{to}", (displayCurrency as string).toUpperCase())
         : mismatch
-          ? `记录货币 ${stats.currency} ≠ 显示货币 ${displayCurrency}，无可靠汇率，显示原始货币。`
+          ? t(lang, "cost.noRateReason").replace("{from}", stats.currency).replace("{to}", displayCurrency)
           : undefined,
     sub,
   };

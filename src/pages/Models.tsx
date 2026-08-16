@@ -6,6 +6,7 @@ import { formatAggregateCost } from "../services/costFormat";
 import type { ModelStat } from "../types";
 import { api } from "../services/api";
 import { normalizeLang, t } from "../i18n";
+import type { Lang } from "../i18n";
 
 type SortKey = "tokens" | "requests" | "cost" | "last_used";
 
@@ -35,13 +36,13 @@ export function Models({ app }: { app: AppStateApi }) {
       const models = await api.refreshModels();
       app.pushToast({
         kind: "success",
-        text: `已发现 ${models.length} 个模型，已加入价格表（未启用，需设置价格后开启）`,
+        text: t(lang, "models.discovered").replace("{n}", String(models.length)),
       });
       void app.loadModels();
     } catch (e) {
       app.pushToast({
         kind: "error",
-        text: `刷新模型失败：${e instanceof Error ? e.message : String(e)}`,
+        text: t(lang, "models.refreshFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
       });
     } finally {
       setDiscovering(false);
@@ -146,20 +147,22 @@ export function Models({ app }: { app: AppStateApi }) {
               <span>{t(lang, "common.lastUsed")}</span>
             </div>
             {visible.map((m) => (
-              <ModelRow key={m.model} m={m} currency={app.settings.currency} />
+              <ModelRow key={m.model} m={m} currency={app.settings.currency} lang={lang} />
             ))}
           </div>
         )}
       </Card>
-      <p className="local-usage-note">模型名称从 API 响应动态读取，价格可在设置中维护。</p>
+      <p className="local-usage-note">{t(lang, "models.note")}</p>
     </div>
   );
 }
 
-function ModelRow({ m, currency }: { m: ModelStat; currency: string }) {
+function ModelRow({ m, currency, lang }: { m: ModelStat; currency: string; lang: Lang }) {
   const cost = formatAggregateCost(
     { ...m, currency },
     currency,
+    undefined,
+    lang,
   );
   return (
     <div
@@ -176,7 +179,7 @@ function ModelRow({ m, currency }: { m: ModelStat; currency: string }) {
       <span>{m.requests.toLocaleString()}</span>
       <span className={cost.kind !== "value" ? "cost-na" : ""}>{cost.text}</span>
       <span className="model-last" title={m.last_used_at ?? undefined}>
-        {m.last_used_at ? formatAgo(m.last_used_at) : "—"}
+        {m.last_used_at ? formatAgo(m.last_used_at, lang) : "—"}
       </span>
     </div>
   );

@@ -1,4 +1,4 @@
-﻿//! Tauri commands exposed to the React frontend.
+//! Tauri commands exposed to the React frontend.
 
 use tauri::{AppHandle, Emitter, State};
 use std::path::Path;
@@ -20,6 +20,7 @@ use crate::secure_storage;
 use crate::settings;
 use crate::warnings;
 use crate::AppState;
+use std::collections::HashMap;
 
 // ---------- API key ----------
 
@@ -526,6 +527,37 @@ pub fn save_pricing(
     logging::info(&format!("pricing table updated ({} entries)", entries.len()));
     Ok(())
 }
+
+#[tauri::command]
+pub fn get_model_aliases(state: State<'_, AppState>) -> Result<HashMap<String, String>, String> {
+    let conn = state.db.conn.lock().unwrap();
+    Ok(crate::capture::resolver::load_aliases(&conn))
+}
+
+#[tauri::command]
+pub fn get_recorded_models(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    let conn = state.db.conn.lock().unwrap();
+    database::get_recorded_models(&conn)
+}
+
+/// Save user-confirmed model aliases ({raw lower -> canonical}) and
+/// recompute canonical model + cost for every affected usage record.
+#[tauri::command]
+pub fn save_model_aliases(
+    state: State<'_, AppState>,
+    aliases: HashMap<String, String>,
+) -> Result<crate::models::ModelAliasResult, String> {
+    let conn = state.db.conn.lock().unwrap();
+    let updated = database::apply_model_aliases(&conn, &aliases)?;
+    logging::info(&format!(
+        "model aliases saved ({} rules), recomputed {updated} records",
+        aliases.len()
+    ));
+    Ok(crate::models::ModelAliasResult {
+        updated_records: updated,
+    })
+}
+
 
 // ---------- Usage / stats ----------
 

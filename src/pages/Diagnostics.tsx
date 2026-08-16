@@ -51,10 +51,10 @@ export function Diagnostics({ app }: { app: AppStateApi }) {
           label="WSL"
           value={
             wsl === null
-              ? "检测中…"
+              ? t(lang, "common.loading")
               : wsl.available
-                ? `可用（${wsl.distros.join(", ") || "无发行版"}）`
-                : "未检测到（不影响主程序）"
+                ? t(lang, "diag.wslAvailable").replace("{distros}", wsl.distros.join(", ") || t(lang, "diag.noDistro"))
+                : t(lang, "diag.wslUnavailable")
           }
         />
       </Card>
@@ -82,7 +82,7 @@ export function Diagnostics({ app }: { app: AppStateApi }) {
 
       <Card title={t(lang, "diag.health")}>
         {app.costHealth.length === 0 ? (
-          <p className="empty-note">暂无数据。</p>
+          <p className="empty-note">{t(lang, "diag.noData")}</p>
         ) : (
           <div className="health-list">
             {app.costHealth.map((h) => {
@@ -90,7 +90,7 @@ export function Diagnostics({ app }: { app: AppStateApi }) {
                 labels as Record<string, { label: string; fix: string; tone: string }>
               )[h.reason] ?? {
                 label: h.reason,
-                fix: "未知原因。",
+                fix: t(lang, "diag.unknownFix"),
                 tone: "warn",
               };
               return (

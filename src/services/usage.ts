@@ -1,10 +1,10 @@
 import type { SeriesPoint, UsagePeriod, UsageStats } from "../types";
 
 export const PERIOD_LABELS: Record<UsagePeriod, string> = {
-  today: "今日",
-  this_week: "本周",
-  this_month: "本月",
-  all_time: "累计",
+  today: "Today",
+  this_week: "This Week",
+  this_month: "This Month",
+  all_time: "All Time",
 };
 
 export const EMPTY_STATS: UsageStats = {

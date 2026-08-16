@@ -69,7 +69,7 @@ export function BalanceCard({
       : null;
 
   return (
-      <Card className="balance-card" title="余额">
+      <Card className="balance-card" title={t(lang, "ov.balance")}>
       {!balance?.data ? (
         <div className="balance-empty">
           {balance?.status === "no-key" ? t(lang, "bal.noKey") : t(lang, "bal.noData")}
@@ -97,7 +97,7 @@ export function BalanceCard({
               </div>
               <div className="balance-available">
                 <span className={`dot ${balance.data.is_available ? "st-ok" : "st-warn"}`} />
-                {balance.data.is_available ? "可用" : "不可用"}
+                {balance.data.is_available ? t(lang, "bal.available") : t(lang, "bal.unavailable")}
               </div>
             </div>
           )}

@@ -53,36 +53,36 @@ export function toolRowStatus(tool: ToolDetection, lang: Lang = "zh"): ToolRowSt
 }
 
 /** One plain-language reason line (max one sentence). null when none. */
-export function toolReason(t: ToolDetection): string | null {
-  if (!t.installed) return null;
-  if (t.can_capture) {
-    return "TokenPulse 正在读取本地使用记录，不需要修改这个工具。";
+export function toolReason(tool: ToolDetection, lang: Lang = "zh"): string | null {
+  if (!tool.installed) return null;
+  if (tool.can_capture) {
+    return t(lang, "capture.reasonCapturing");
   }
-  if (t.currently_configured) {
-    return "该工具已接入 TokenPulse（原配置已备份，可随时恢复）。";
+  if (tool.currently_configured) {
+    return t(lang, "capture.reasonConnected");
   }
-  switch (t.proxy_configuration) {
+  switch (tool.proxy_configuration) {
     case "supported":
-      return "可以自动连接。点击 Configure 后，TokenPulse 会先备份原配置，且不会修改你的 API Key 或登录信息。";
+      return t(lang, "capture.reasonSupported");
     case "manual":
-      return "自动捕获不可用。你可以手动把该工具的 API 地址指向 TokenPulse。";
+      return t(lang, "capture.reasonManual");
     case "blocked":
-      return blockedReason(t.protocol);
+      return blockedReason(tool.protocol, lang);
     case "unverified":
-      return "本地数据格式或 API 协议尚未验证，TokenPulse 不会猜测或伪造支持。";
+      return t(lang, "capture.reasonUnverified");
     default:
       return null;
   }
 }
 
-function blockedReason(protocol: string | null): string {
+function blockedReason(protocol: string | null, lang: Lang): string {
   switch (protocol) {
     case "openai-responses":
-      return "该工具当前使用 Responses 协议，而 TokenPulse 本地中转只支持 Chat 协议，因此不会修改它的配置。";
+      return t(lang, "capture.reasonResponses");
     case "anthropic-messages":
-      return "该工具使用 Anthropic Messages 协议，TokenPulse 本地中转暂不支持。";
+      return t(lang, "capture.reasonAnthropic");
     default:
-      return "该工具使用的 API 协议目前不受 TokenPulse 本地中转支持。";
+      return t(lang, "capture.reasonUnsupported");
   }
 }
 

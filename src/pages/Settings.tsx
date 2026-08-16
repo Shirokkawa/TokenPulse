@@ -9,6 +9,7 @@ import type { DeviceInfo, SnapshotResult } from "../types";
 import { api } from "../services/api";
 import { parseOverviewModules } from "../services/storage";
 import { LANGS, normalizeLang, t } from "../i18n";
+import type { Lang } from "../i18n";
 import type { UpdateCheckResult } from "../types";
 import {
   CURRENCIES,
@@ -26,12 +27,12 @@ const INTERVALS = [
 ];
 
 const AUTO_EXPORT_INTERVALS = [
-  { value: "30", label: "30 秒" },
-  { value: "60", label: "1 分钟" },
-  { value: "300", label: "5 分钟" },
-  { value: "600", label: "10 分钟" },
-  { value: "1800", label: "30 分钟" },
-  { value: "3600", label: "60 分钟" },
+  { value: "30", label: "set.interval30" },
+  { value: "60", label: "set.interval1m" },
+  { value: "300", label: "set.interval5m" },
+  { value: "600", label: "set.interval10m" },
+  { value: "1800", label: "set.interval30m" },
+  { value: "3600", label: "set.interval60m" },
 ];
 
 const THEMES = [
@@ -57,25 +58,25 @@ const CUSTOM_THEME_FIELDS: Array<{
   label: string;
   cssVar: string;
 }> = [
-  { key: "accent", label: "强调色", cssVar: "--accent" },
-  { key: "bg", label: "背景", cssVar: "--bg" },
-  { key: "card", label: "卡片", cssVar: "--bg-card" },
-  { key: "text", label: "文字", cssVar: "--text" },
-  { key: "text_dim", label: "次要文字", cssVar: "--text-dim" },
-  { key: "border", label: "边框", cssVar: "--border" },
-  { key: "ok", label: "成功", cssVar: "--ok" },
-  { key: "warn", label: "警告", cssVar: "--warn" },
-  { key: "err", label: "错误", cssVar: "--err" },
+  { key: "accent", label: "set.themeAccent", cssVar: "--accent" },
+  { key: "bg", label: "set.themeBg", cssVar: "--bg" },
+  { key: "card", label: "set.themeCard", cssVar: "--bg-card" },
+  { key: "text", label: "set.themeText", cssVar: "--text" },
+  { key: "text_dim", label: "set.themeTextDim", cssVar: "--text-dim" },
+  { key: "border", label: "set.themeBorder", cssVar: "--border" },
+  { key: "ok", label: "set.themeOk", cssVar: "--ok" },
+  { key: "warn", label: "set.themeWarn", cssVar: "--warn" },
+  { key: "err", label: "set.themeErr", cssVar: "--err" },
 ];
 
 const OVERVIEW_MODULE_DEFS = [
-  { key: "provider", label: "Provider 状态" },
-  { key: "balance", label: "余额" },
-  { key: "usage", label: "今日 / 本月用量" },
-  { key: "cost", label: "费用" },
-  { key: "top_recent", label: "Top Models / 最近活动" },
-  { key: "budget", label: "预算" },
-  { key: "chart", label: "用量趋势图" },
+  { key: "provider", label: "set.moduleProvider" },
+  { key: "balance", label: "set.moduleBalance" },
+  { key: "usage", label: "set.moduleUsage" },
+  { key: "cost", label: "set.moduleCost" },
+  { key: "top_recent", label: "set.moduleTopRecent" },
+  { key: "budget", label: "set.moduleBudget" },
+  { key: "chart", label: "set.moduleChart" },
 ] as const;
 
 /** Parse custom_theme_json into a plain color map (defensive). */
@@ -97,10 +98,13 @@ function parseCustomTheme(json: string): Record<string, string> {
 function CustomThemeEditor({
   json,
   onChange,
+  lang,
 }: {
   json: string;
   onChange: (nextJson: string) => void;
+  lang: Lang;
 }) {
+  const L = normalizeLang(lang);
   const colors = parseCustomTheme(json);
   const set = (key: string, value: string) => {
     const next = { ...parseCustomTheme(json), [key]: value };
@@ -110,7 +114,7 @@ function CustomThemeEditor({
     <div className="custom-theme-editor">
       {CUSTOM_THEME_FIELDS.map((f) => (
         <label key={f.key} className="color-field" title={f.cssVar}>
-          <span>{f.label}</span>
+          <span>{t(L, f.label)}</span>
           <input
             type="color"
             value={toHexColor(colors[f.key])}
@@ -121,7 +125,7 @@ function CustomThemeEditor({
       <button
         type="button"
         className="icon-btn color-clear"
-        title="清除自定义主题"
+        title={t(L, "set.clearTheme")}
         onClick={() => onChange("")}
       >
         ✕
@@ -133,10 +137,13 @@ function CustomThemeEditor({
 function DashboardModulesSection({
   settings,
   apply,
+  lang,
 }: {
   settings: AppSettings;
   apply: (p: Partial<AppSettings>) => void;
+  lang: Lang;
 }) {
+  const L = normalizeLang(lang);
   const modules = parseOverviewModules(settings.overview_modules);
   const enabled = new Set(modules);
   const setModules = (next: string[]) => apply({ overview_modules: JSON.stringify(next) });
@@ -155,7 +162,7 @@ function DashboardModulesSection({
   return (
     <div className="background-section">
       <div className="background-head">
-        <span>主页模块（显示 / 顺序）</span>
+        <span>{t(L, "set.dashboardModules")}</span>
       </div>
       <div className="module-editor">
         {OVERVIEW_MODULE_DEFS.map((m) => {
@@ -163,14 +170,14 @@ function DashboardModulesSection({
           const idx = modules.indexOf(m.key);
           return (
             <div key={m.key} className={`module-row ${on ? "" : "module-off"}`}>
-              <span className="module-label">{m.label}</span>
+              <span className="module-label">{t(L, m.label)}</span>
               <span className="module-arrows">
                 <button
                   type="button"
                   className="icon-btn"
                   disabled={!on || idx <= 0}
                   onClick={() => move(m.key, -1)}
-                  title="上移"
+                  title={t(L, "set.moveUp")}
                 >
                   ↑
                 </button>
@@ -179,17 +186,16 @@ function DashboardModulesSection({
                   className="icon-btn"
                   disabled={!on || idx >= modules.length - 1}
                   onClick={() => move(m.key, 1)}
-                  title="下移"
+                  title={t(L, "set.moveDown")}
                 >
                   ↓
                 </button>
               </span>
-              <Toggle checked={on} onChange={(v) => toggle(m.key, v)} label={`显示 ${m.label}`} />
+              <Toggle checked={on} onChange={(v) => toggle(m.key, v)} label={t(L, "set.showModule").replace("{label}", t(L, m.label))} />
             </div>
           );
         })}
       </div>
-      <p className="field-note">隐藏的模块不会再出现在主页；调整后立即生效并保存。</p>
     </div>
   );
 }
@@ -211,7 +217,7 @@ function UpdateSection({
     } catch (e) {
       setResult({
         ok: false,
-        message: `检查失败：${e instanceof Error ? e.message : String(e)}`,
+        message: t(lang, "set.checkFail").replace("{msg}", e instanceof Error ? e.message : String(e)),
         has_update: false,
         latest_version: null,
         download_url: null,
@@ -235,7 +241,7 @@ function UpdateSection({
       </Row>
       <div className="btn-row">
         <Button variant="secondary" disabled={checking} onClick={() => void check()}>
-          {checking ? "检查中…" : "检查更新"}
+          {checking ? t(lang, "set.checking") : t(lang, "set.checkUpdate")}
         </Button>
       </div>
       {result && (
@@ -248,7 +254,7 @@ function UpdateSection({
               rel="noreferrer"
               style={{ color: "var(--accent)", marginLeft: 6 }}
             >
-              去下载
+            {t(lang, "set.goDownload")}
             </a>
           )}
         </p>
@@ -278,7 +284,7 @@ function applyThemeNow(theme: AppSettings["theme"]) {
   document.documentElement.dataset.theme = resolved;
 }
 
-function ApiSection({ app, hasKey }: { app: AppStateApi; hasKey: boolean }) {
+function ApiSection({ app, hasKey, lang }: { app: AppStateApi; hasKey: boolean; lang: Lang }) {
   const [key, setKey] = useState("");
   const [show, setShow] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -302,22 +308,21 @@ function ApiSection({ app, hasKey }: { app: AppStateApi; hasKey: boolean }) {
             value={key}
             onChange={setKey}
             type={show ? "text" : "password"}
-            placeholder={hasKey ? "••••••••••••（已保存）" : "sk-xxxxxxxxxxxxxxxx"}
+            placeholder={hasKey ? t(lang, "set.keySavedPlaceholder") : "sk-xxxxxxxxxxxxxxxx"}
           />
           <button
             type="button"
             className="icon-btn"
             onClick={() => setShow((v) => !v)}
-            title={show ? "隐藏" : "显示"}
+            title={show ? t(lang, "set.hide") : t(lang, "set.show")}
           >
             {show ? <EyeOff size={14} /> : <Eye size={14} />}
           </button>
         </div>
-        {hasKey && !key && <p className="field-note">已保存 Key（出于安全，不在此显示）</p>}
       </div>
 
       <div className="btn-row">
-        <Button variant="secondary" disabled={testing} onClick={() => void runTest()} title="检查 Key 是否有效并查询余额">
+        <Button variant="secondary" disabled={testing} onClick={() => void runTest()} title={t(lang, "set.testKey")}>
           {testing ? "Testing…" : "Test Connection"}
         </Button>
 <Button
@@ -347,6 +352,8 @@ function ApiSection({ app, hasKey }: { app: AppStateApi; hasKey: boolean }) {
 }
 
 function PricingSection({ app }: { app: AppStateApi }) {
+  const lang = normalizeLang(app.settings.language);
+
   const [rows, setRows] = useState<PricingEntry[]>(app.pricing);
   const [saving, setSaving] = useState(false);
   const [backfilling, setBackfilling] = useState(false);
@@ -375,7 +382,7 @@ function PricingSection({ app }: { app: AppStateApi }) {
       .filter((r) => r.model.length > 0);
     await app.savePricing(cleaned);
     setSaving(false);
-    app.pushToast({ kind: "success", text: "价格表已保存" });
+    app.pushToast({ kind: "success", text: t(lang, "set.pricingSaved") });
   };
 
   return (
@@ -385,7 +392,7 @@ function PricingSection({ app }: { app: AppStateApi }) {
         <button
           type="button"
           className="icon-btn"
-          title="新增价格项"
+          title={t(lang, "set.addPrice")}
           onClick={() =>
             setRows((rs) => [
               ...rs,
@@ -407,13 +414,11 @@ function PricingSection({ app }: { app: AppStateApi }) {
         </button>
       }
     >
-      <p className="field-note">
-        价格单位：/ 1,000,000 tokens。Example 价格仅为示例，不会当作真实成本；添加或编辑价格后 Cost 才会显示（Estimated）。
-      </p>
+      <p className="field-note">{t(lang, "set.pricingNote")}</p>
       <div className="pricing-list">
         {rows.map((r, i) => (
           <div key={i} className="pricing-row">
-            <TextField value={r.model} onChange={(v) => update(i, { model: v })} placeholder="模型名" />
+            <TextField value={r.model} onChange={(v) => update(i, { model: v })} placeholder={t(lang, "set.modelPlaceholder")} />
             <TextField value={String(r.input_cache_hit)} onChange={(v) => update(i, { input_cache_hit: Number(v) || 0 })} placeholder="Hit" title="Input Cache Hit" />
             <TextField value={String(r.input_cache_miss)} onChange={(v) => update(i, { input_cache_miss: Number(v) || 0 })} placeholder="Miss" title="Input Cache Miss" />
             <TextField value={String(r.output)} onChange={(v) => update(i, { output: Number(v) || 0 })} placeholder="Out" title="Output" />
@@ -421,11 +426,11 @@ function PricingSection({ app }: { app: AppStateApi }) {
               value={r.currency || "CNY"}
               onChange={(v) => update(i, { currency: v })}
               options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-              title="计价货币"
+              title={t(lang, "set.pricingCurrency")}
             />
             <select
               className="select basis-select"
-              title="价格来源：official=官方（Exact），custom=你配置（Estimated），example=示例（不计成本）"
+              title={t(lang, "set.pricingBasisTitle")}
               value={r.basis === "official" ? "official" : r.basis === "example" ? "example" : "custom"}
               onChange={(v) => update(i, { basis: v.target.value })}
             >
@@ -436,9 +441,9 @@ function PricingSection({ app }: { app: AppStateApi }) {
             <Toggle
               checked={r.enabled !== false}
               onChange={(v) => update(i, { enabled: v })}
-              label="启用该价格"
+              label={t(lang, "set.enablePrice")}
             />
-            <button type="button" className="icon-btn danger" title="删除" onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))}>
+            <button type="button" className="icon-btn danger" title={t(lang, "common.delete")} onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))}>
               <Trash2 size={14} />
             </button>
           </div>
@@ -447,8 +452,8 @@ function PricingSection({ app }: { app: AppStateApi }) {
       <details className="capture-tool-advanced">
         <summary>Advanced / Details</summary>
         <ul>
-          <li>official = 官方价格（Exact）；custom = 你配置的价格（Estimated）；example = 示例价（不启用）</li>
-          <li>provider_id 与 basis 决定成本是否可计算；无可靠汇率时按原始货币显示。</li>
+          <li>{t(lang, "set.pricingDetails1")}</li>
+          <li>{t(lang, "set.pricingDetails2")}</li>
         </ul>
       </details>
       <div className="btn-row">
@@ -459,9 +464,9 @@ function PricingSection({ app }: { app: AppStateApi }) {
             setBackfilling(true);
             void app.backfillResolve().finally(() => setBackfilling(false));
           }}
-          title="重新读取本地 transcript 并解析历史记录的 Provider/模型"
+          title={t(lang, "set.backfillTitle")}
         >
-          {backfilling ? "重新解析中…" : "重新解析历史数据"}
+          {backfilling ? t(lang, "set.backfilling") : t(lang, "set.backfill")}
         </Button>
         <Button variant="primary" disabled={saving} onClick={() => void saveRows()}>
           <Save size={13} /> Save Pricing
@@ -471,15 +476,110 @@ function PricingSection({ app }: { app: AppStateApi }) {
   );
 }
 
-function AccountsSection({ app }: { app: AppStateApi }) {
+function ModelCorrectionSection({ app }: { app: AppStateApi }) {
   const lang = normalizeLang(app.settings.language);
+
+  const [recorded, setRecorded] = useState<string[]>([]);
+  const [aliases, setAliases] = useState<Record<string, string>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([api.getRecordedModels(), api.getModelAliases()])
+      .then(([models, al]) => {
+        if (!alive) return;
+        setRecorded(models);
+        setAliases(al);
+        setLoaded(true);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        app.pushToast({
+          kind: "error",
+          text: `${t(lang, "set.modelCorrectionLoadFail")}：${e instanceof Error ? e.message : String(e)}`,
+        });
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app]);
+
+  const setAlias = (raw: string, canonical: string) => {
+    setAliases((prev) => {
+      const next = { ...prev };
+      const key = raw.trim().toLowerCase();
+      if (canonical.trim()) next[key] = canonical.trim();
+      else delete next[key];
+      return next;
+    });
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await api.saveModelAliases(aliases);
+      app.pushToast({
+        kind: "success",
+        text: t(lang, "set.modelAliasSaved").replace("{n}", String(res.updated_records)),
+      });
+      const al = await api.getModelAliases();
+      setAliases(al);
+      void app.refreshAll();
+    } catch (e) {
+      app.pushToast({
+        kind: "error",
+        text: `${t(lang, "set.modelAliasSaveFail")}：${e instanceof Error ? e.message : String(e)}`,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card title={t(lang, "set.modelCorrection")}>
+      {!loaded ? (
+        <div className="empty">{t(lang, "common.loading")}</div>
+      ) : recorded.length === 0 ? (
+        <div className="empty">{t(lang, "set.modelCorrectionEmpty")}</div>
+      ) : (
+        <div className="pricing-list">
+          {recorded.map((m) => (
+            <div key={m} className="model-correction-row">
+              <span className="model-correction-name" title={m}>
+                {m}
+              </span>
+              <TextField
+                value={aliases[m.trim().toLowerCase()] ?? ""}
+                onChange={(v) => setAlias(m, v)}
+                placeholder={t(lang, "set.modelCorrectionPlaceholder")}
+                title={t(lang, "set.modelCorrectionPlaceholder")}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="btn-row">
+        <Button variant="primary" disabled={saving || !loaded} onClick={() => void save()}>
+          <Save size={13} /> {t(lang, "common.save")}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function AccountsSection({ app }: { app: AppStateApi }) {
+
+  const lang = normalizeLang(app.settings.language);
+
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
 
   const add = async () => {
     if (!key.trim()) {
-      app.pushToast({ kind: "warning", text: "请输入 API Key" });
+    app.pushToast({ kind: "warning", text: t(lang, "set.enterApiKey") });
       return;
     }
     setBusy(true);
@@ -493,11 +593,9 @@ function AccountsSection({ app }: { app: AppStateApi }) {
 
   return (
     <Card title={t(lang, "set.accounts")}>
-      <p className="field-note">
-        同一 Provider 可配置多个账号（每个账号独立保存 API Key 到凭据管理器）；活跃账号用于余额与本地代理。
-      </p>
+      <p className="field-note">{t(lang, "set.accountHint")}</p>
       <p className="account-tag">
-        当前活跃账号：
+        {t(lang, "set.activeAccount")}
         {app.accounts.find((a) => a.is_active)?.name ??
           app.accounts.find((a) => a.is_active)?.id ??
           "default"}
@@ -508,18 +606,18 @@ function AccountsSection({ app }: { app: AppStateApi }) {
             <div className="capture-tool-main">
               <span className="capture-tool-name">{a.name}</span>
               <span className={`dot ${a.has_key ? "st-ok" : "st-warn"}`} />
-              <span className="capture-tool-status">{a.has_key ? "有 Key" : "无 Key"}</span>
-              {a.is_active && <span className="capture-tool-method">活跃</span>}
+          <span className="capture-tool-status">{a.has_key ? t(lang, "set.hasKey") : t(lang, "set.noKey")}</span>
+          {a.is_active && <span className="capture-tool-method">{t(lang, "set.active")}</span>}
             </div>
             <div className="capture-tool-actions">
               {!a.is_active && (
                 <Button variant="secondary" className="capture-btn" onClick={() => void app.setActiveAccount(a.id)}>
-                  设为活跃
+                  {t(lang, "set.setActive")}
                 </Button>
               )}
               {a.id !== "default" && (
                 <Button variant="danger" className="capture-btn" onClick={() => void app.removeAccount(a.id)}>
-                  删除
+                  {t(lang, "common.delete")}
                 </Button>
               )}
             </div>
@@ -527,10 +625,10 @@ function AccountsSection({ app }: { app: AppStateApi }) {
         ))}
       </div>
       <div className="btn-row">
-        <TextField value={name} onChange={setName} placeholder="账号名（如 Work）" />
+        <TextField value={name} onChange={setName} placeholder={t(lang, "set.accountPlaceholder")} />
         <TextField value={key} onChange={setKey} type="password" placeholder="DeepSeek API Key" />
         <Button variant="primary" disabled={busy} onClick={() => void add()}>
-          添加账号
+          {t(lang, "set.addAccount")}
         </Button>
       </div>
     </Card>
@@ -538,6 +636,8 @@ function AccountsSection({ app }: { app: AppStateApi }) {
 }
 
 function ProvidersSection({ app }: { app: AppStateApi }) {
+  const lang = normalizeLang(app.settings.language);
+
   const [name, setName] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [defaultModel, setDefaultModel] = useState("");
@@ -578,7 +678,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
   return (
     <Card title="Providers">
       <p className="field-note">
-        当前完整接入（余额 / 代理）仅 DeepSeek。自定义 OpenAI-Compatible Provider 用于本地捕获、价格与模型统计；余额 / 配额接入留待后续版本，不会假装支持。
+        {t(lang, "set.providerIntro")}
       </p>
       <div className="capture-tools">
         {app.providers.map((p) => {
@@ -594,7 +694,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                 <span className="capture-tool-name">{p.name}</span>
                 <span className={`dot ${p.enabled ? "st-ok" : "st-muted"}`} />
                 <span className="capture-tool-status">
-                  {p.enabled ? "已启用" : "已停用"}
+                  {p.enabled ? t(lang, "set.enabled") : t(lang, "set.disabled")}
                 </span>
                 <span className="capture-tool-method">
                   {p.api_type === "deepseek" ? "DeepSeek" : "OpenAI-Compatible"}
@@ -604,15 +704,15 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                 )}
                 {isCustom && (
                   <span className="capture-tool-status">
-                    {hasKey ? "Key 已配置" : "Key 未配置"}
+                    {hasKey ? t(lang, "set.keyConfigured") : t(lang, "set.keyNotConfigured")}
                   </span>
                 )}
               </div>
               {editing ? (
                 <div className="btn-row">
-                  <TextField value={editName} onChange={setEditName} placeholder="名称" />
+                  <TextField value={editName} onChange={setEditName} placeholder={t(lang, "set.namePlaceholder")} />
                   <TextField value={editBaseUrl} onChange={setEditBaseUrl} placeholder="Base URL" />
-                  <TextField value={editModel} onChange={setEditModel} placeholder="默认模型" />
+                  <TextField value={editModel} onChange={setEditModel} placeholder={t(lang, "set.defaultModelPlaceholder")} />
                   <Button
                     variant="primary"
                     className="capture-btn"
@@ -626,28 +726,27 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                         .then(() => setEditingId(null));
                     }}
                   >
-                    保存
+                    {t(lang, "common.save")}
                   </Button>
                   <Button variant="ghost" className="capture-btn" onClick={() => setEditingId(null)}>
-                    取消
+                    {t(lang, "common.cancel")}
                   </Button>
                 </div>
               ) : (
                 <div className="capture-tool-detail">
                   <div>
                     {p.base_url}
-                    {p.default_model ? ` · 默认模型 ${p.default_model}` : ""}
+                    {p.default_model ? t(lang, "set.defaultModelSuffix").replace("{model}", p.default_model) : ""}
                   </div>
                   {stat && (
                     <div>
                       {formatTokens(stat.total_tokens)} tokens ·{" "}
-                      {stat.requests.toLocaleString()} 请求
-                      {stat.last_used_at ? ` · 最近 ${formatAgo(stat.last_used_at)}` : ""}
+                      {t(lang, "set.requestsSuffix").replace("{n}", stat.requests.toLocaleString())}
+                      {stat.last_used_at ? t(lang, "set.lastUsedSuffix").replace("{ago}", formatAgo(stat.last_used_at, lang)) : ""}
                     </div>
                   )}
                   <div>
-                    能力：余额{" "}
-                    {p.api_type === "deepseek" ? "支持" : "未接入"} · 本地捕获 支持 · 价格 可配置
+                    {t(lang, "set.capability")}{" "}{p.api_type === "deepseek" ? t(lang, "set.supported") : t(lang, "set.notIntegrated")} · {t(lang, "set.localCapture")} · {t(lang, "set.priceConfig")}
                   </div>
                   {isCustom && testResult[p.id] && (
                     <div className={testResult[p.id].ok ? "cap-note-ok" : "cap-note-err"}>
@@ -656,7 +755,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                   )}
                   {isCustom && modelCount[p.id] !== undefined && (
                     <div className="cap-note-ok">
-                      已从该 Provider 拉取 {modelCount[p.id]} 个模型到 Pricing（默认停用，需定价后才会计算成本）
+                      {t(lang, "set.pulledModels").replace("{n}", String(modelCount[p.id]))}
                     </div>
                   )}
                   {isCustom && keyOpen[p.id] && (
@@ -665,7 +764,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                         type="password"
                         value={keyInput[p.id] ?? ""}
                         onChange={(v) => setKeyInput((s) => ({ ...s, [p.id]: v }))}
-                        placeholder="粘贴 API Key（仅保存到 Windows 凭据管理器）"
+          placeholder={t(lang, "set.pasteKeyPlaceholder")}
                       />
                       <Button
                         variant="primary"
@@ -684,7 +783,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                           }
                         }}
                       >
-                        保存
+                    {t(lang, "common.save")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -692,7 +791,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                         disabled={busyKey[p.id]}
                         onClick={() => setKeyOpen((s) => ({ ...s, [p.id]: false }))}
                       >
-                        取消
+                    {t(lang, "common.cancel")}
                       </Button>
                       {hasKey && (
                         <Button
@@ -706,7 +805,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                             setKeyOpen((s) => ({ ...s, [p.id]: false }));
                           }}
                         >
-                          清除 Key
+                        {t(lang, "set.clearKey")}
                         </Button>
                       )}
                     </div>
@@ -717,7 +816,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                 <Toggle
                   checked={p.enabled}
                   onChange={(v) => void app.updateProvider(p.id, { enabled: v })}
-                  label="启用/停用"
+                label={t(lang, "set.enableDisable")}
                 />
                 {!p.builtin && (
                   <>
@@ -728,7 +827,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                         setKeyOpen((s) => ({ ...s, [p.id]: !s[p.id] }))
                       }
                     >
-                      配置 Key
+                      {t(lang, "set.configureKey")}
                     </Button>
                     <Button
                       variant="secondary"
@@ -746,13 +845,13 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                         }
                       }}
                     >
-                      {busyTest[p.id] ? "测试中…" : "测试连接"}
+                      {busyTest[p.id] ? t(lang, "set.testing") : t(lang, "set.testConnection")}
                     </Button>
                     <Button
                       variant="secondary"
                       className="capture-btn"
                       disabled={busyModels[p.id] || !hasKey}
-                      title={hasKey ? "拉取模型列表并写入 Pricing" : "请先配置 API Key"}
+                      title={hasKey ? t(lang, "set.pullModelsTitle") : t(lang, "set.configureKeyFirst")}
                       onClick={async () => {
                         setBusyModels((s) => ({ ...s, [p.id]: true }));
                         const models = await app.refreshCustomProviderModels(p.id);
@@ -762,7 +861,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                         }
                       }}
                     >
-                      {busyModels[p.id] ? "拉取中…" : "拉取模型"}
+                      {busyModels[p.id] ? t(lang, "set.pulling") : t(lang, "set.pullModels")}
                     </Button>
                     <Button
                       variant="secondary"
@@ -774,14 +873,14 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
                         setEditModel(p.default_model);
                       }}
                     >
-                      编辑
+                      {t(lang, "set.edit")}
                     </Button>
                     <Button
                       variant="danger"
                       className="capture-btn"
                       onClick={() => void app.removeProvider(p.id)}
                     >
-                      删除
+                  {t(lang, "common.delete")}
                     </Button>
                   </>
                 )}
@@ -791,30 +890,30 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
         })}
       </div>
       <div className="btn-row">
-        <TextField value={name} onChange={setName} placeholder="名称（如 My LLM）" />
+        <TextField value={name} onChange={setName} placeholder={t(lang, "set.providerNamePlaceholder")} />
         <TextField
           value={baseUrl}
           onChange={setBaseUrl}
-          placeholder="Base URL（如 https://api.example.com/v1）"
+          placeholder={t(lang, "set.providerBaseUrlPlaceholder")}
         />
-        <TextField value={defaultModel} onChange={setDefaultModel} placeholder="默认模型（可选）" />
+        <TextField value={defaultModel} onChange={setDefaultModel} placeholder={t(lang, "set.defaultModelOptionalPlaceholder")} />
         <Button
           variant="primary"
           disabled={busy || !name.trim() || !baseUrl.trim()}
           onClick={() => void add()}
         >
-          添加 Provider
+          {t(lang, "set.addProvider")}
         </Button>
       </div>
       <details className="capture-tool-advanced">
         <summary>Advanced / Details</summary>
         <ul>
-          <li>openai_compatible = 遵循 OpenAI Chat Completions 协议的服务</li>
-          <li>Responses API / Anthropic Messages 尚未接入，不会显示为“可自动配置”</li>
-          <li>自定义 Provider 的 API Key 只写入 Windows 凭据管理器，绝不写入数据库或日志</li>
-          <li>“测试连接”先请求 GET /models；服务未提供 /models 时，若已配置默认模型则改用最小 Chat 请求验证</li>
-          <li>“拉取模型”会把模型列表写入 Pricing（默认停用、价格为 0，不会产生虚假 ¥0 成本；需手动定价后才会计算费用）</li>
-          <li>代理（Proxy）目前仍只转发 DeepSeek；自定义 Provider 的成本来自本地转录捕获 + Pricing 定价</li>
+          <li>{t(lang, "set.provDetails1")}</li>
+          <li>{t(lang, "set.provDetails2")}</li>
+          <li>{t(lang, "set.provDetails3")}</li>
+          <li>{t(lang, "set.provDetails4")}</li>
+          <li>{t(lang, "set.provDetails5")}</li>
+          <li>{t(lang, "set.provDetails6")}</li>
         </ul>
       </details>
     </Card>
@@ -823,6 +922,7 @@ function ProvidersSection({ app }: { app: AppStateApi }) {
 
 function SubscriptionsSection({ app }: { app: AppStateApi }) {
   const lang = normalizeLang(app.settings.language);
+
   const [providerId, setProviderId] = useState("deepseek");
   const [accountId, setAccountId] = useState("default");
   const [plan, setPlan] = useState("");
@@ -864,11 +964,11 @@ function SubscriptionsSection({ app }: { app: AppStateApi }) {
   return (
     <Card title={t(lang, "set.subscriptions")}>
       <p className="field-note">
-        手动记录每个 AI 账号的订阅价格与续费日，并对比当月实际用量成本（回本倍数 = 用量成本 / 订阅价格）。数据仅本机保存。
+        {t(lang, "sub.intro")}
       </p>
       <div className="capture-tools">
         {app.subscriptions.length === 0 && (
-          <p className="empty-note">还没有订阅记录。添加后即可看到续费倒计时与回本倍数。</p>
+          <p className="empty-note">{t(lang, "sub.empty")}</p>
         )}
         {app.subscriptions.map((s) => {
           const editing = editingId === s.id;
@@ -884,14 +984,14 @@ function SubscriptionsSection({ app }: { app: AppStateApi }) {
               </div>
               {editing ? (
                 <div className="btn-row">
-                  <TextField value={ePlan} onChange={setEPlan} placeholder="订阅名" />
-                  <TextField value={ePrice} onChange={setEPrice} placeholder="价格" />
+          <TextField value={ePlan} onChange={setEPlan} placeholder={t(lang, "sub.planPlaceholder")} />
+          <TextField value={ePrice} onChange={setEPrice} placeholder={t(lang, "sub.pricePlaceholder")} />
                   <Select
                     value={eCurrency}
                     onChange={setECurrency}
                     options={CURRENCIES.map((c) => ({ value: c, label: c }))}
                   />
-                  <TextField value={eRenewal} onChange={setERenewal} placeholder="续费日 YYYY-MM-DD" />
+          <TextField value={eRenewal} onChange={setERenewal} placeholder={t(lang, "sub.renewalPlaceholder")} />
                   <Button
                     variant="primary"
                     className="capture-btn"
@@ -906,28 +1006,28 @@ function SubscriptionsSection({ app }: { app: AppStateApi }) {
                         .then(() => setEditingId(null));
                     }}
                   >
-                    保存
+                    {t(lang, "common.save")}
                   </Button>
                   <Button variant="ghost" className="capture-btn" onClick={() => setEditingId(null)}>
-                    取消
+                    {t(lang, "common.cancel")}
                   </Button>
                 </div>
               ) : (
                 <div className="capture-tool-detail">
                   <div>
-                    {s.renewal_date ? `续费 ${s.renewal_date}` : "无续费日"}
+              {s.renewal_date ? t(lang, "sub.renewal").replace("{date}", s.renewal_date) : t(lang, "sub.noRenewal")}
                     {remain != null && (
                       <span>
-                        （{remain > 0 ? `剩 ${remain} 天` : remain === 0 ? "今天" : `已过 ${-remain} 天`}）
+              ({remain > 0 ? t(lang, "sub.daysLeft").replace("{n}", String(remain)) : remain === 0 ? t(lang, "sub.today") : t(lang, "sub.daysOverdue").replace("{n}", String(-remain))})
                       </span>
                     )}
-                    {s.duration_days ? ` · ${s.duration_days} 天` : ""}
+              {s.duration_days ? t(lang, "sub.daysSuffix").replace("{n}", String(s.duration_days)) : ""}
                   </div>
                   <div>
-                    当月用量成本：{formatMoney(s.month_usage_cost, s.month_usage_currency)}
+              {t(lang, "sub.monthCost").replace("{amount}", formatMoney(s.month_usage_cost, s.month_usage_currency))}
                     {s.break_even_multiple != null && (
                       <>
-                        {" "}· 回本倍数 <strong>×{s.break_even_multiple.toFixed(2)}</strong>
+              {t(lang, "sub.breakEven").replace("{n}", s.break_even_multiple.toFixed(2))}
                       </>
                     )}
                   </div>
@@ -945,14 +1045,14 @@ function SubscriptionsSection({ app }: { app: AppStateApi }) {
                     setERenewal(s.renewal_date ?? "");
                   }}
                 >
-                  编辑
+                      {t(lang, "set.edit")}
                 </Button>
                 <Button
                   variant="danger"
                   className="capture-btn"
                   onClick={() => void app.removeSubscription(s.id)}
                 >
-                  删除
+                  {t(lang, "common.delete")}
                 </Button>
               </div>
             </div>
@@ -970,17 +1070,17 @@ function SubscriptionsSection({ app }: { app: AppStateApi }) {
           onChange={setAccountId}
           options={app.accounts.map((a) => ({ value: a.id, label: a.name }))}
         />
-        <TextField value={plan} onChange={setPlan} placeholder="订阅名（如 Pro）" />
-        <TextField value={price} onChange={setPrice} placeholder="价格" />
+        <TextField value={plan} onChange={setPlan} placeholder={t(lang, "sub.planPlaceholder2")} />
+        <TextField value={price} onChange={setPrice} placeholder={t(lang, "sub.pricePlaceholder")} />
         <Select
           value={currency}
           onChange={setCurrency}
           options={CURRENCIES.map((c) => ({ value: c, label: c }))}
         />
-        <TextField value={renewal} onChange={setRenewal} placeholder="续费日 YYYY-MM-DD" />
-        <TextField value={duration} onChange={setDuration} placeholder="时长天数" />
+        <TextField value={renewal} onChange={setRenewal} placeholder={t(lang, "sub.renewalPlaceholder")} />
+        <TextField value={duration} onChange={setDuration} placeholder={t(lang, "sub.durationPlaceholder")} />
         <Button variant="primary" disabled={!plan.trim()} onClick={() => void add()}>
-          添加订阅
+        {t(lang, "sub.add")}
         </Button>
       </div>
     </Card>
@@ -995,26 +1095,28 @@ function DataSection({
   app: AppStateApi;
   settings: AppSettings;
   apply: (p: Partial<AppSettings>) => void;
+  lang: Lang;
 }) {
   const lang = normalizeLang(settings.language);
   const [exporting, setExporting] = useState(false);
   const [snapshotting, setSnapshotting] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
 
+  const kindLabel = (k: string) => t(lang, `data.kind${k.charAt(0).toUpperCase()}${k.slice(1)}`);
   const exportAs = async (format: "csv" | "json") => {
     setExporting(true);
     try {
       const path = await save({
-        title: `导出 Usage 记录 (${format.toUpperCase()})`,
+        title: t(lang, "data.exportUsageTitle").replace("{fmt}", format.toUpperCase()),
         defaultPath: `deepseek-usage.${format}`,
         filters: [{ name: format.toUpperCase(), extensions: [format] }],
       });
       if (path) {
         const res = await api.exportUsage(path, format);
-        app.pushToast({ kind: "success", text: `已导出 ${res.records} 条记录` });
+        app.pushToast({ kind: "success", text: t(lang, "data.exportedCount").replace("{n}", String(res.records)) });
       }
     } catch (e) {
-      app.pushToast({ kind: "error", text: `导出失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.exportFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     } finally {
       setExporting(false);
     }
@@ -1024,20 +1126,20 @@ function DataSection({
     setExporting(true);
     try {
       const path = await save({
-        title: `增量导出 Usage 记录 (${format.toUpperCase()})`,
+        title: t(lang, "data.exportIncrementalTitle").replace("{fmt}", format.toUpperCase()),
         defaultPath: `tokenpulse-usage-incremental.${format}`,
         filters: [{ name: format.toUpperCase(), extensions: [format] }],
       });
       if (path) {
         const res = await api.exportUsageIncremental(path, format);
         if (res.skipped) {
-          app.pushToast({ kind: "info", text: "没有新增记录，未重写文件" });
+          app.pushToast({ kind: "info", text: t(lang, "data.noNewRecords") });
         } else {
-          app.pushToast({ kind: "success", text: `已增量导出 ${res.records} 条新记录` });
+          app.pushToast({ kind: "success", text: t(lang, "data.incrementalExported").replace("{n}", String(res.records)) });
         }
       }
     } catch (e) {
-      app.pushToast({ kind: "error", text: `增量导出失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.incrementalFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     } finally {
       setExporting(false);
     }
@@ -1050,7 +1152,7 @@ function DataSection({
     setExporting(true);
     try {
       const path = await save({
-        title: `导出 ${kind} (${format.toUpperCase()})`,
+        title: t(lang, "data.exportEntityTitle").replace("{kind}", kindLabel(kind)).replace("{fmt}", format.toUpperCase()),
         defaultPath: `tokenpulse-${kind}.${format}`,
         filters: [{ name: format.toUpperCase(), extensions: [format] }],
       });
@@ -1071,13 +1173,13 @@ function DataSection({
                       : await api.exportAccounts(path, format);
         app.pushToast({
           kind: "success",
-          text: `已导出 ${res.records} 条 ${kind} 数据`,
+          text: t(lang, "data.exportedEntity").replace("{n}", String(res.records)).replace("{kind}", kindLabel(kind)),
         });
       }
     } catch (e) {
       app.pushToast({
         kind: "error",
-        text: `导出 ${kind} 失败：${e instanceof Error ? e.message : e}`,
+        text: t(lang, "data.exportEntityFail").replace("{kind}", kindLabel(kind)).replace("{msg}", e instanceof Error ? e.message : String(e)),
       });
     } finally {
       setExporting(false);
@@ -1085,19 +1187,19 @@ function DataSection({
   };
 
   const clearHistory = async () => {
-    const ok = await ask("此操作将永久删除本地全部 Usage 历史记录，确定继续？", {
-      title: "确认删除",
+    const ok = await ask(t(lang, "data.clearConfirm"), {
+      title: t(lang, "data.clearTitle"),
       kind: "warning",
-      okLabel: "删除",
-      cancelLabel: "取消",
+      okLabel: t(lang, "common.delete"),
+      cancelLabel: t(lang, "common.cancel"),
     });
     if (!ok) return;
     try {
       await api.clearUsageHistory();
-      app.pushToast({ kind: "info", text: "Usage 历史已清空" });
+      app.pushToast({ kind: "info", text: t(lang, "data.cleared") });
       void app.refreshAll();
     } catch (e) {
-      app.pushToast({ kind: "error", text: `删除失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.deleteFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -1105,7 +1207,7 @@ function DataSection({
     setSnapshotting(true);
     try {
       const path = await save({
-        title: "导出 TokenPulse 本地快照",
+        title: t(lang, "data.snapshotExportTitle"),
         defaultPath: "tokenpulse-snapshot.json",
         filters: [{ name: "JSON", extensions: ["json"] }],
       });
@@ -1113,11 +1215,11 @@ function DataSection({
         const res = await api.exportSnapshot(path);
         app.pushToast({
           kind: "success",
-          text: `快照已导出：${res.records} 条用量、${res.pricing} 条价格（不含 API Key 与聊天正文）`,
+          text: t(lang, "data.snapshotExported").replace("{n}", String(res.records)).replace("{m}", String(res.pricing)),
         });
       }
     } catch (e) {
-      app.pushToast({ kind: "error", text: `快照导出失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.snapshotExportFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     } finally {
       setSnapshotting(false);
     }
@@ -1125,14 +1227,14 @@ function DataSection({
 
   const importSnapshot = async () => {
     const ok = await ask(
-      "导入会按 request_id 去重，只补充缺失的用量记录和价格，不会删除或覆盖任何现有数据。继续？",
-      { title: "导入本地快照", kind: "warning", okLabel: "导入", cancelLabel: "取消" },
+      t(lang, "data.importConfirm"),
+      { title: t(lang, "data.importTitle"), kind: "warning", okLabel: t(lang, "data.import"), cancelLabel: t(lang, "common.cancel") },
     );
     if (!ok) return;
     setSnapshotting(true);
     try {
       const path = await open({
-        title: "选择 TokenPulse 快照",
+        title: t(lang, "data.importPickerTitle"),
         multiple: false,
         directory: false,
         filters: [{ name: "JSON", extensions: ["json"] }],
@@ -1141,12 +1243,12 @@ function DataSection({
         const res = await api.importSnapshot(path);
         app.pushToast({
           kind: res.records > 0 ? "success" : "info",
-          text: `快照导入完成：新增 ${res.records} 条用量（跳过 ${res.skipped_records} 条重复）、${res.pricing} 条价格`,
+          text: t(lang, "data.importDone").replace("{n}", String(res.records)).replace("{m}", String(res.skipped_records)).replace("{p}", String(res.pricing)),
         });
         void app.refreshAll();
       }
     } catch (e) {
-      app.pushToast({ kind: "error", text: `快照导入失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.importFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     } finally {
       setSnapshotting(false);
     }
@@ -1156,16 +1258,16 @@ function DataSection({
     setBackingUp(true);
     try {
       const path = await save({
-        title: "备份 TokenPulse 数据库",
+        title: t(lang, "data.backupTitle"),
         defaultPath: `tokenpulse-backup-${new Date().toISOString().slice(0, 10)}.db`,
         filters: [{ name: "SQLite", extensions: ["db"] }],
       });
       if (path) {
         await api.backupDatabase(path);
-        app.pushToast({ kind: "success", text: "数据库已备份" });
+        app.pushToast({ kind: "success", text: t(lang, "data.backedUp") });
       }
     } catch (e) {
-      app.pushToast({ kind: "error", text: `备份失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.backupFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     } finally {
       setBackingUp(false);
     }
@@ -1173,14 +1275,14 @@ function DataSection({
 
   const restoreDb = async () => {
     const ok = await ask(
-      "恢复会用所选备份替换当前数据库，并在下次启动时生效。当前数据库会先自动备份为 data.db.pre-restore-*。继续？",
-      { title: "恢复数据库", kind: "warning", okLabel: "继续", cancelLabel: "取消" },
+      t(lang, "data.restoreConfirm"),
+      { title: t(lang, "data.restoreTitle"), kind: "warning", okLabel: t(lang, "data.continue"), cancelLabel: t(lang, "common.cancel") },
     );
     if (!ok) return;
     setBackingUp(true);
     try {
       const path = await open({
-        title: "选择数据库备份",
+        title: t(lang, "data.restorePickerTitle"),
         multiple: false,
         directory: false,
         filters: [{ name: "SQLite", extensions: ["db"] }],
@@ -1190,7 +1292,7 @@ function DataSection({
         app.pushToast({ kind: "info", text: msg });
       }
     } catch (e) {
-      app.pushToast({ kind: "error", text: `恢复失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.restoreFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     } finally {
       setBackingUp(false);
     }
@@ -1199,7 +1301,7 @@ function DataSection({
   const pickAutoExportPath = async () => {
     try {
       const path = await save({
-        title: "自动导出目标文件",
+        title: t(lang, "data.autoExportPickerTitle"),
         defaultPath: "tokenpulse-usage.csv",
         filters: [
           { name: settings.auto_export_format === "json" ? "JSON" : "CSV", extensions: [settings.auto_export_format] },
@@ -1207,7 +1309,7 @@ function DataSection({
       });
       if (path) apply({ auto_export_path: path });
     } catch (e) {
-      app.pushToast({ kind: "error", text: `选择路径失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "data.pickPathFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     }
   };
 
@@ -1215,63 +1317,63 @@ function DataSection({
     <Card title={t(lang, "set.data")}>
       <div className="btn-row">
         <Button variant="secondary" disabled={exporting} onClick={() => void exportAs("csv")}>
-          导出 CSV
+          {t(lang, "data.exportCsv")}
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportAs("json")}>
-          导出 JSON
+          {t(lang, "data.exportJson")}
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportIncremental("csv")}>
-          增量 CSV
+          {t(lang, "data.incrementalCsv")}
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportIncremental("json")}>
-          增量 JSON
+          {t(lang, "data.incrementalJson")}
         </Button>
         <Button variant="danger" onClick={() => void clearHistory()}>
-          清空用量历史
+          {t(lang, "data.clearHistory")}
         </Button>
       </div>
       <div className="btn-row">
         <Button variant="secondary" disabled={snapshotting} onClick={() => void exportSnapshot()}>
-          导出本地快照
+          {t(lang, "data.exportSnapshot")}
         </Button>
         <Button variant="secondary" disabled={snapshotting} onClick={() => void importSnapshot()}>
-          导入本地快照
+          {t(lang, "data.importSnapshot")}
         </Button>
       </div>
       <div className="btn-row">
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("sessions", "csv")}>
-          会话 CSV
+          {t(lang, "data.kindSessions")} CSV
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("sessions", "json")}>
-          会话 JSON
+          {t(lang, "data.kindSessions")} JSON
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("models", "csv")}>
-          模型 CSV
+          {t(lang, "data.kindModels")} CSV
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("models", "json")}>
-          模型 JSON
+          {t(lang, "data.kindModels")} JSON
         </Button>
       </div>
       <div className="btn-row">
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("costs", "csv")}>
-          费用 CSV
+          {t(lang, "data.kindCosts")} CSV
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("costs", "json")}>
-          费用 JSON
+          {t(lang, "data.kindCosts")} JSON
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("projects", "csv")}>
-          项目 CSV
+          {t(lang, "data.kindProjects")} CSV
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("projects", "json")}>
-          项目 JSON
+          {t(lang, "data.kindProjects")} JSON
         </Button>
       </div>
       <div className="btn-row">
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("subscriptions", "csv")}>
-          订阅 CSV
+          {t(lang, "data.kindSubscriptions")} CSV
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("subscriptions", "json")}>
-          订阅 JSON
+          {t(lang, "data.kindSubscriptions")} JSON
         </Button>
       </div>
       <div className="btn-row">
@@ -1282,18 +1384,18 @@ function DataSection({
           Providers JSON
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("accounts", "csv")}>
-          账号 CSV
+          {t(lang, "data.kindAccounts")} CSV
         </Button>
         <Button variant="secondary" disabled={exporting} onClick={() => void exportEntity("accounts", "json")}>
-          账号 JSON
+          {t(lang, "data.kindAccounts")} JSON
         </Button>
       </div>
       <div className="btn-row">
         <Button variant="secondary" disabled={backingUp} onClick={() => void backupDb()}>
-          备份数据库
+          {t(lang, "data.backupDb")}
         </Button>
         <Button variant="secondary" disabled={backingUp} onClick={() => void restoreDb()}>
-          恢复数据库（重启生效）
+          {t(lang, "data.restoreDb")}
         </Button>
       </div>
       <Row label={t(lang, "set.autoBackup")} hint={t(lang, "set.hintAutoBackup")}>
@@ -1302,13 +1404,10 @@ function DataSection({
           onChange={(v) => apply({ auto_backup_enabled: v })}
         />
       </Row>
-      <p className="field-note">
-        数据保存在 %APPDATA%/TokenPulse/data.db（SQLite）。本地快照为纯 JSON
-        metadata（不含 API Key、OAuth 或聊天正文），仅供你自己在多台设备间手动迁移，默认不上传任何数据。
-      </p>
+      <p className="field-note">{t(lang, "data.note")}</p>
       <div className="background-section">
         <div className="background-head">
-          <span>自动导出（增量）</span>
+          <span>{t(lang, "data.autoExportLabel")}</span>
         </div>
         <Row label={t(lang, "set.autoExport")} hint={t(lang, "set.hintAutoExport")}>
           <Toggle
@@ -1320,7 +1419,7 @@ function DataSection({
           <Select
             value={String(settings.auto_export_interval_seconds)}
             onChange={(v) => apply({ auto_export_interval_seconds: Number(v) || 300 })}
-            options={AUTO_EXPORT_INTERVALS}
+            options={AUTO_EXPORT_INTERVALS.map((i) => ({ ...i, label: t(lang, i.label) }))}
           />
         </Row>
         <Row label={t(lang, "set.format")}>
@@ -1335,7 +1434,7 @@ function DataSection({
         </Row>
         <Row label={t(lang, "set.targetFile")} hint={settings.auto_export_path || t(lang, "set.notSet")}>
           <Button variant="secondary" className="capture-btn" onClick={() => void pickAutoExportPath()}>
-            选择文件
+          {t(lang, "common.browse")}
           </Button>
         </Row>
       </div>
@@ -1347,11 +1446,7 @@ function AboutCard({ lang = "zh" }: { lang?: string }) {
   const L = normalizeLang(lang);
   return (
     <Card title={t(L, "set.about")}>
-      <p className="field-note">
-        TokenPulse — 本地优先的 AI 用量监控中心。仅在本机捕获与统计；不上传
-        Prompt / 回复 / 源码 / 凭据；API Key 存于 Windows 凭据管理器；HTTP API 仅监听
-        127.0.0.1。许可：MIT（见项目 LICENSE）。
-      </p>
+      <p className="field-note">{t(L, "set.aboutText")}</p>
     </Card>
   );
 }
@@ -1389,7 +1484,7 @@ export function Settings({ app }: { app: AppStateApi }) {
   return (
     <div className="page settings-page">
       <UsageTrackingCard app={app} />
-      <ApiSection app={app} hasKey={hasKey} />
+      <ApiSection app={app} hasKey={hasKey} lang={lang} />
       <AccountsSection app={app} />
       <ProvidersSection app={app} />
       <SubscriptionsSection app={app} />
@@ -1425,8 +1520,8 @@ export function Settings({ app }: { app: AppStateApi }) {
           <Toggle checked={draft.always_on_top} onChange={(v) => apply({ always_on_top: v })} />
         </Row>
         <Row
-          label="不透明度"
-          hint={`${Math.round(draft.opacity * 100)}%（60%–100%，每 5% 一档）`}
+          label={t(lang, "set.opacity")}
+          hint={t(lang, "set.opacityHint").replace("{pct}", String(Math.round(draft.opacity * 100)))}
         >
           <input
             type="range"
@@ -1486,10 +1581,10 @@ export function Settings({ app }: { app: AppStateApi }) {
             value={draft.tray_metric || "tokens"}
             onChange={(v) => apply({ tray_metric: v as AppSettings["tray_metric"] })}
             options={[
-              { value: "tokens", label: "今日 Tokens + Cost" },
-              { value: "cost", label: "今日 Cost" },
+              { value: "tokens", label: t(lang, "set.trayTokensCost") },
+              { value: "cost", label: t(lang, "set.trayCost") },
               { value: "balance", label: "Balance" },
-              { value: "quota", label: "预算使用 %" },
+              { value: "quota", label: t(lang, "set.trayQuota") },
             ]}
           />
         </Row>
@@ -1511,7 +1606,7 @@ export function Settings({ app }: { app: AppStateApi }) {
       </Card>
 
       <Card title={t(lang, "set.appearance")}>
-        <Row label={t(normalizeLang(draft.language), "set.language")} hint="界面语言（默认中文）">
+        <Row label={t(normalizeLang(draft.language), "set.language")} hint={t(lang, "set.languageHint")}>
           <Select
             value={draft.language || "zh"}
             onChange={(v) => apply({ language: v })}
@@ -1540,13 +1635,14 @@ export function Settings({ app }: { app: AppStateApi }) {
           <CustomThemeEditor
             json={draft.custom_theme_json}
             onChange={(nextJson) => apply({ custom_theme_json: nextJson })}
+            lang={lang}
           />
         </Row>
-        <BackgroundSection app={app} settings={draft} apply={apply} applyDebounced={applyDebounced} />
+        <BackgroundSection app={app} settings={draft} apply={apply} applyDebounced={applyDebounced} lang={lang} />
       </Card>
 
       <Card title={t(lang, "set.dashboard")}>
-        <DashboardModulesSection settings={draft} apply={apply} />
+        <DashboardModulesSection settings={draft} apply={apply} lang={lang} />
       </Card>
 
       <Card title={t(lang, "set.proxyTitle")}>
@@ -1559,13 +1655,14 @@ export function Settings({ app }: { app: AppStateApi }) {
         <Row label={t(lang, "set.port")}>
           <TextField value={String(draft.proxy_port)} onChange={(v) => applyDebounced({ proxy_port: Number(v) || 0 })} />
         </Row>
-        <p className="field-note">
-          当前状态：{proxy?.running ? `运行中 (127.0.0.1:${proxy.port})` : "未运行"}
-          {proxy?.running ? "，修改端口后重启程序生效" : "，开启后重启程序生效"}
-        </p>
+      <p className="field-note">
+        {t(lang, "set.proxyStatus")}: {proxy?.running ? t(lang, "set.proxyStatusRunning").replace("{port}", String(proxy?.port)) : t(lang, "set.proxyStatusStopped")}
+        {proxy?.running ? t(lang, "set.proxyRestartRunning") : t(lang, "set.proxyRestartStopped")}
+      </p>
       </Card>
 
       <PricingSection app={app} />
+      <ModelCorrectionSection app={app} />
       <UpdateSection settings={draft} applyDebounced={applyDebounced} />
       <Card title={t(lang, "set.httpApiTitle")}>
         <Row label={t(lang, "set.enable")} hint={t(lang, "set.hintHttpEnable")}>
@@ -1584,16 +1681,14 @@ export function Settings({ app }: { app: AppStateApi }) {
           <TextField
             value={draft.http_api_secret}
             onChange={(v) => applyDebounced({ http_api_secret: v })}
-            placeholder="可选"
+            placeholder={t(lang, "set.optional")}
           />
         </Row>
-        <p className="field-note">
-          仅监听本机 127.0.0.1，不对外网开放；只返回用量统计，不返回任何聊天正文或凭据。
-        </p>
+      <p className="field-note">{t(lang, "set.httpApiNote")}</p>
       </Card>
       <HubSyncCard settings={draft} applyDebounced={applyDebounced} />
       <AboutCard lang={lang} />
-      <DataSection app={app} settings={draft} apply={apply} />
+      <DataSection app={app} settings={draft} apply={apply} lang={lang} />
     </div>
   );
 }
@@ -1619,7 +1714,7 @@ function HubSyncCard({
   }, []);
   const run = async (mode: "push" | "pull") => {
     if (!settings.hub_url.trim()) {
-      setError("请填写 Hub 地址");
+    setError(t(lang, "set.hubUrlRequired"));
       return;
     }
     setBusy(true);
@@ -1651,24 +1746,23 @@ function HubSyncCard({
   return (
     <Card title={t(lang, "set.hub")}>
       <p className="field-note">
-        把本机用量元数据推送到另一个 TokenPulse 的 HTTP API（或从它拉取）。按 request_id
-        去重，只同步用量元数据与价格，不上传任何正文/凭据。
+        {t(lang, "set.hubIntro")}
       </p>
       <div className="btn-row">
         <TextField
           value={settings.hub_url}
           onChange={(v) => applyDebounced({ hub_url: v })}
-          placeholder="Hub 地址，如 http://192.168.1.10:17321"
+          placeholder={t(lang, "set.hubUrlPlaceholder")}
         />
         <TextField
           value={settings.hub_secret}
           onChange={(v) => applyDebounced({ hub_secret: v })}
-          placeholder="密钥（可选）"
+          placeholder={t(lang, "set.hubSecretPlaceholder")}
         />
       </div>
       <Row
-        label="自动同步"
-        hint="每隔 N 分钟从 Hub 拉取一次（0 = 关闭）"
+        label={t(lang, "set.autoSync")}
+        hint={t(lang, "set.autoSyncHint")}
       >
         <TextField
           value={String(settings.hub_sync_minutes)}
@@ -1678,33 +1772,31 @@ function HubSyncCard({
       </Row>
       <div className="btn-row">
         <Button variant="secondary" disabled={busy} onClick={() => void run("push")}>
-          {busy ? "同步中…" : "推送到 Hub"}
+          {busy ? t(lang, "set.syncing") : t(lang, "set.syncPush")}
         </Button>
         <Button variant="secondary" disabled={busy} onClick={() => void run("pull")}>
-          {busy ? "同步中…" : "从 Hub 拉取"}
+          {busy ? t(lang, "set.syncing") : t(lang, "set.syncPull")}
         </Button>
       </div>
       {result && (
         <p className="test-result ok">
-          完成：新增 {result.records} 条、跳过 {result.skipped_records} 条重复、价格{" "}
-          {result.pricing} 条
+          {t(lang, "set.hubDone").replace("{n}", String(result.records)).replace("{m}", String(result.skipped_records)).replace("{p}", String(result.pricing))}
         </p>
       )}
       {error && <p className="test-result err">{error}</p>}
       <div className="background-section">
         <div className="background-head">
-          <span>本机设备</span>
+          <span>{t(lang, "set.localDevice")}</span>
         </div>
         {device && (
-          <p className="field-note">
-            设备 ID：<code style={{ wordBreak: "break-all" }}>{device.id}</code>（版本{" "}
-            {device.version}）
+          <p>
+            {t(lang, "set.deviceId").replace("{id}", device.id).replace("{v}", device.version ?? "")}
           </p>
         )}
         <div className="btn-row">
-          <TextField value={deviceName} onChange={setDeviceName} placeholder="设备名" />
+          <TextField value={deviceName} onChange={setDeviceName} placeholder={t(lang, "set.deviceNamePlaceholder")} />
           <Button variant="secondary" className="capture-btn" onClick={() => void rename()}>
-            保存设备名
+            {t(lang, "set.saveDeviceName")}
           </Button>
         </div>
       </div>
@@ -1717,10 +1809,12 @@ function BackgroundSection({
   settings,
   apply,
   applyDebounced,
+  lang,
 }: {
   app: AppStateApi;
   settings: AppSettings;
   apply: (p: Partial<AppSettings>) => void;
+  lang: Lang;
   applyDebounced: (p: Partial<AppSettings>) => void;
 }) {
   const [picking, setPicking] = useState(false);
@@ -1728,7 +1822,7 @@ function BackgroundSection({
     setPicking(true);
     try {
       const path = await open({
-        title: "选择背景图片",
+        title: t(lang, "set.bgPickerTitle"),
         multiple: false,
         directory: false,
         filters: [
@@ -1739,7 +1833,7 @@ function BackgroundSection({
         await app.setBackgroundImage(path);
       }
     } catch (e) {
-      app.pushToast({ kind: "error", text: `选择图片失败：${e instanceof Error ? e.message : e}` });
+      app.pushToast({ kind: "error", text: t(lang, "set.bgPickFail").replace("{msg}", e instanceof Error ? e.message : String(e)) });
     } finally {
       setPicking(false);
     }
@@ -1747,10 +1841,10 @@ function BackgroundSection({
   return (
     <div className="background-section">
       <div className="background-head">
-        <span>自定义背景图片</span>
+        <span>{t(lang, "set.bgTitle")}</span>
         <span className="background-actions">
           <Button variant="secondary" className="capture-btn" disabled={picking} onClick={() => void pick()}>
-            选择图片
+            {t(lang, "set.bgChoose")}
           </Button>
           <Button
             variant="secondary"
@@ -1758,13 +1852,13 @@ function BackgroundSection({
             disabled={!settings.bg_image}
             onClick={() => void app.clearBackgroundImage()}
           >
-            移除
+            {t(lang, "set.bgRemove")}
           </Button>
         </span>
       </div>
       <div className="background-controls">
         <label className="range-row">
-          <span>不透明度 {Math.round(settings.bg_opacity * 100)}%</span>
+          <span>{t(lang, "set.bgOpacity").replace("{pct}", String(Math.round(settings.bg_opacity * 100)))}</span>
           <input
             type="range"
             min={0.2}
@@ -1775,7 +1869,7 @@ function BackgroundSection({
           />
         </label>
         <label className="range-row">
-          <span>模糊 {settings.bg_blur}px</span>
+          <span>{t(lang, "set.bgBlur").replace("{n}", String(settings.bg_blur))}</span>
           <input
             type="range"
             min={0}
@@ -1786,7 +1880,7 @@ function BackgroundSection({
           />
         </label>
         <label className="range-row">
-          <span>亮度 {Math.round(settings.bg_brightness * 100)}%</span>
+          <span>{t(lang, "set.bgBrightness").replace("{pct}", String(Math.round(settings.bg_brightness * 100)))}</span>
           <input
             type="range"
             min={0.3}
@@ -1797,19 +1891,18 @@ function BackgroundSection({
           />
         </label>
         <label className="range-row">
-          <span>适配方式</span>
+          <span>{t(lang, "set.bgFit")}</span>
           <Select
             value={settings.bg_fit}
             onChange={(v) => apply({ bg_fit: v as AppSettings["bg_fit"] })}
             options={[
-              { value: "cover", label: "Cover（铺满裁剪）" },
-              { value: "contain", label: "Contain（完整显示）" },
-              { value: "fill", label: "Fill（拉伸）" },
+              { value: "cover", label: t(lang, "set.bgFitCover") },
+              { value: "contain", label: t(lang, "set.bgFitContain") },
+              { value: "fill", label: t(lang, "set.bgFitFill") },
             ]}
           />
         </label>
       </div>
-      <p className="field-note">仅本地保存（图片复制到数据目录），不上传。超过 8MB 会拒绝。</p>
     </div>
   );
 }

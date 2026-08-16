@@ -18,6 +18,7 @@ import { formatExact, formatTokens, effectiveRates } from "../services/format";
 import { formatAggregateCost } from "../services/costFormat";
 import type { UsagePeriod } from "../types";
 import { normalizeLang, t } from "../i18n";
+import type { Lang } from "../i18n";
 
 const ORDER: UsagePeriod[] = ["today", "this_week", "this_month", "all_time"];
 const ANALYTICS_RANGES = [
@@ -75,7 +76,7 @@ function HistorySection({ app }: { app: AppStateApi }) {
 
   return (
     <Card
-      title="历史分析"
+      title={t(lang, "usage.history")}
       right={
         <div className="analytics-tabs">
           {ANALYTICS_RANGES.map((r) => (
@@ -113,7 +114,7 @@ function HistorySection({ app }: { app: AppStateApi }) {
                       priced_request_count: c > 0 ? 1 : 0,
                       unpriced_request_count: c > 0 ? 0 : 1,
                       currency: app.settings.currency,
-                    }).text
+                    }, undefined, undefined, lang).text
                   : formatExact(c);
               }}
             />
@@ -145,10 +146,10 @@ function HistorySection({ app }: { app: AppStateApi }) {
         </p>
       )}
 
-      <UsageHeatmap days={app.dailyAnalytics} currency={app.settings.currency} />
+      <UsageHeatmap days={app.dailyAnalytics} currency={app.settings.currency} lang={lang} />
 
       <div className="analytics-dim">
-        <span className="analytics-dim-label">按维度排名</span>
+        <span className="analytics-dim-label">{t(lang, "usage.rankBy")}</span>
         <div className="analytics-tabs">
           {DIMENSIONS.map((d) => (
             <button
@@ -217,7 +218,7 @@ function HistorySection({ app }: { app: AppStateApi }) {
             priced_request_count: s.priced_request_count,
             unpriced_request_count: s.unpriced_request_count,
             currency: app.settings.currency,
-          });
+          }, undefined, undefined, lang);
           return (
             <div key={s.key} className="analytics-rank-row">
               <span className="analytics-rank-idx">{i + 1}</span>
@@ -231,7 +232,7 @@ function HistorySection({ app }: { app: AppStateApi }) {
               {s.cache_hit_rate != null && (
                 <span
                   className="analytics-rank-cache"
-                  title="Cache 命中率（命中 / 命中+未命中）"
+                  title={t(lang, "usage.cacheRateTitle")}
                 >
                   Cache {Math.round(s.cache_hit_rate * 100)}%
                 </span>
@@ -241,7 +242,7 @@ function HistorySection({ app }: { app: AppStateApi }) {
           );
         })}
         {app.dimensionStats.length === 0 && (
-          <p className="empty-note">还没有可分析的数据。</p>
+          <p className="empty-note">{t(lang, "usage.noAnalytics")}</p>
         )}
       </div>
     </Card>
@@ -251,16 +252,18 @@ function HistorySection({ app }: { app: AppStateApi }) {
 function UsageHeatmap({
   days,
   currency,
+  lang,
 }: {
   days: AppStateApi["dailyAnalytics"];
   currency: string;
+  lang: Lang;
 }) {
   const recent = days.slice(-14);
   if (recent.length === 0) return null;
   const max = Math.max(1, ...recent.map((d) => d.total_tokens));
   return (
     <div className="usage-heatmap">
-      <div className="analytics-dim-label">最近 14 天使用强度</div>
+      <div className="analytics-dim-label">{t(lang, "usage.heatmap14d")}</div>
       <div className="heatmap-grid">
         {recent.map((d) => {
           const ratio = d.total_tokens / max;
@@ -273,8 +276,8 @@ function UsageHeatmap({
                 estimated_cost: d.estimated_cost,
                 priced_request_count: d.estimated_cost > 0 ? 1 : 0,
                 unpriced_request_count: d.estimated_cost > 0 ? 0 : 1,
-                currency,
-              }).text}`}
+  currency,
+              }, undefined, undefined, lang).text}`}
               style={{
                 background: d.total_tokens > 0 ? `var(--accent)` : "var(--input-bg)",
                 opacity: intensity,
@@ -287,7 +290,7 @@ function UsageHeatmap({
         })}
       </div>
       <p className="analytics-cache" style={{ marginTop: 4 }}>
-        颜色越深 = 当天 Token 越多；带金色描边 = 当天有可计价费用
+        {t(lang, "usage.heatmapLegend")}
       </p>
     </div>
   );
@@ -308,7 +311,7 @@ export function Usage({ app }: { app: AppStateApi }) {
       />
       {ORDER.map((p) => {
         const s = stats[p];
-        const cost = formatAggregateCost(s, displayCurrency, rates);
+        const cost = formatAggregateCost(s, displayCurrency, rates, lang);
         return (
           <Card
             key={p}
@@ -343,7 +346,7 @@ export function Usage({ app }: { app: AppStateApi }) {
       })}
       <HistorySection app={app} />
       <p className="local-usage-note">
-        以上均为本程序记录的 Local Usage（本地代理捕获），并非 DeepSeek 账户级用量。
+        {t(lang, "usage.localUsageNote")}
       </p>
     </div>
   );

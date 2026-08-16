@@ -606,13 +606,15 @@ pub fn get_usage_series(
 
 /// Model aggregation. `since` is an optional ISO timestamp filter (NULL = all
 /// history) used by the Models page time-range selector.
+/// Groups by the RESOLVED canonical model when one is set (user-confirmed
+/// alias), so a corrected model appears under its real name with the right cost.
 pub fn get_model_stats(
     conn: &Connection,
     since: Option<&str>,
 ) -> Result<Vec<ModelStat>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT model,
+            "SELECT COALESCE(NULLIF(model_canonical,''), NULLIF(model,''), 'Unknown') AS model_key,
                     COALESCE(MAX(provider_resolved), MAX(provider_id)),
                     SUM(total_tokens), SUM(prompt_tokens), SUM(completion_tokens),
                     COUNT(*), COALESCE(SUM(estimated_cost),0),
@@ -622,7 +624,7 @@ pub fn get_model_stats(
                     MAX(timestamp)
              FROM usage_records
              WHERE (?1 IS NULL OR timestamp >= ?1)
-             GROUP BY model ORDER BY SUM(total_tokens) DESC",
+             GROUP BY model_key ORDER BY SUM(total_tokens) DESC",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
@@ -646,6 +648,97 @@ pub fn get_model_stats(
         stat.priced_request_count = stat.requests - stat.unpriced_request_count;
     }
     Ok(list)
+}
+
+/// Distinct raw model names present in usage_records (for the model
+/// correction UI in Settings). Sorted; empty model excluded.
+pub fn get_recorded_models(conn: &Connection) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT DISTINCT trim(model) AS m FROM usage_records
+             WHERE m <> '' ORDER BY m",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+/// Persist user-confirmed model aliases ({raw_lower -> canonical}) and
+/// recompute the canonical model + cost for every usage record whose raw
+/// model matches an alias key. An empty canonical removes the override
+/// (record falls back to its raw model). Never guesses: records not matching
+/// an alias key are untouched, and a model with no enabled official/custom
+/// price yields NULL cost + 'unavailable' (never 0).
+/// Returns the number of recomputed records.
+pub fn apply_model_aliases(
+    conn: &Connection,
+    aliases: &HashMap<String, String>,
+) -> Result<i64, String> {
+    let json = serde_json::to_string(aliases).map_err(|e| e.to_string())?;
+    conn.execute(
+        "INSERT OR REPLACE INTO app_settings(key, value) VALUES ('model_aliases', ?1)",
+        params![json],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let mut updated = 0i64;
+    for (raw, canonical) in aliases {
+        let canonical = canonical.trim();
+        let canonical_opt: Option<&str> = if canonical.is_empty() {
+            None
+        } else {
+            Some(canonical)
+        };
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, provider_id, provider_resolved, model,
+                        prompt_cache_hit_tokens, prompt_cache_miss_tokens, completion_tokens
+                 FROM usage_records
+                 WHERE lower(trim(model)) = ?1",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![raw.to_ascii_lowercase()], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, i64>(5)?,
+                    row.get::<_, i64>(6)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for r in rows {
+            let (id, provider_id, provider_resolved, model, hit, miss, out) =
+                r.map_err(|e| e.to_string())?;
+            let price_provider = provider_resolved
+                .as_deref()
+                .filter(|p| !p.is_empty())
+                .unwrap_or(&provider_id);
+            let price_model = canonical_opt.unwrap_or(&model);
+            let (cost, source) =
+                match pricing::estimate_cost(conn, price_provider, price_model, hit, miss, out) {
+                    Some((c, _, basis)) => {
+                        let s = if basis == "official" { "official" } else { "calculated" };
+                        (Some(c), s)
+                    }
+                    None => (None, "unavailable"),
+                };
+            conn.execute(
+                "UPDATE usage_records
+                 SET model_canonical = ?1, estimated_cost = ?2, cost_source = ?3
+                 WHERE id = ?4",
+                params![canonical_opt, cost, source, id],
+            )
+            .map_err(|e| e.to_string())?;
+            updated += 1;
+        }
+    }
+    Ok(updated)
 }
 
 /// Session aggregation derived from usage_records.
@@ -3002,6 +3095,82 @@ fn balance_snapshots_are_keyed_per_account() {
     }
 
     #[test]
+    fn apply_model_aliases_recomputes_canonical_and_cost() {
+        let conn = mem_db_fresh();
+        // Custom prices for both flash (cheap) and pro (expensive) so the
+        // cost difference is measurable and exact.
+        seed_custom_price(&conn, "deepseek", "deepseek-v4-flash");
+        conn.execute(
+            "INSERT OR REPLACE INTO pricing(provider_id, model, input_cache_hit, input_cache_miss, output, currency, basis, enabled)
+             VALUES ('deepseek', 'deepseek-v4-pro', 0.025, 3.0, 6.0, 'CNY', 'custom', 1)",
+            [],
+        )
+        .unwrap();
+        let mut r = base_input("deepseek-v4-flash");
+        r.provider_resolved = Some("deepseek".into());
+        r.provider_confidence = Some("high".into());
+        r.prompt_cache_hit_tokens = 0;
+        r.prompt_cache_miss_tokens = 1_000_000;
+        r.completion_tokens = 0;
+        insert_usage_record(&conn, &r).unwrap();
+
+        // Before alias: no canonical override yet; priced as flash (2.0 per 1M miss) => 2.0.
+        let rows = get_recent_records(&conn, 1).unwrap();
+        assert_eq!(rows[0].model_canonical, None, "no alias yet => canonical stays NULL");
+        assert!((rows[0].estimated_cost.unwrap() - 2.0).abs() < 1e-9);
+
+        // Apply alias flash -> pro; the same record must now price as pro (3.0).
+        let mut aliases = HashMap::new();
+        aliases.insert("deepseek-v4-flash".into(), "deepseek-v4-pro".into());
+        let n = apply_model_aliases(&conn, &aliases).unwrap();
+        assert_eq!(n, 1);
+        let rows = get_recent_records(&conn, 1).unwrap();
+        assert_eq!(rows[0].model_canonical.as_deref(), Some("deepseek-v4-pro"));
+        assert!((rows[0].estimated_cost.unwrap() - 3.0).abs() < 1e-9);
+        assert_eq!(rows[0].cost_source, "calculated");
+
+        // get_model_stats groups by canonical -> one "deepseek-v4-pro" row.
+        let stats = get_model_stats(&conn, None).unwrap();
+        assert_eq!(stats.len(), 1);
+        assert_eq!(stats[0].model, "deepseek-v4-pro");
+    }
+
+    #[test]
+    fn apply_model_aliases_removal_restores_raw_model() {
+        let conn = mem_db_fresh();
+        seed_custom_price(&conn, "deepseek", "deepseek-v4-flash");
+        let mut r = base_input("deepseek-v4-flash");
+        r.provider_resolved = Some("deepseek".into());
+        insert_usage_record(&conn, &r).unwrap();
+
+        let mut aliases = HashMap::new();
+        aliases.insert("deepseek-v4-flash".into(), "deepseek-v4-pro".into());
+        apply_model_aliases(&conn, &aliases).unwrap();
+        let rows = get_recent_records(&conn, 1).unwrap();
+        assert_eq!(rows[0].model_canonical.as_deref(), Some("deepseek-v4-pro"));
+
+        // Empty canonical removes the override and restores the raw model.
+        let mut clear = HashMap::new();
+        clear.insert("deepseek-v4-flash".into(), String::new());
+        apply_model_aliases(&conn, &clear).unwrap();
+        let rows = get_recent_records(&conn, 1).unwrap();
+        assert_eq!(rows[0].model_canonical, None);
+        assert_eq!(rows[0].model, "deepseek-v4-flash");
+    }
+
+    #[test]
+    fn recorded_models_lists_distinct_raw_models() {
+        let conn = mem_db_fresh();
+        insert_usage_record(&conn, &base_input("deepseek-v4-flash")).unwrap();
+        let mut r2 = base_input("deepseek-v4-pro");
+        r2.request_id = "req-2".into();
+        insert_usage_record(&conn, &r2).unwrap();
+        let models = get_recorded_models(&conn).unwrap();
+        assert_eq!(models.len(), 2);
+        assert!(models.contains(&"deepseek-v4-flash".to_string()));
+        assert!(models.contains(&"deepseek-v4-pro".to_string()));
+    }
+
     fn backup_validate_and_pending_restore_roundtrip() {
         use std::sync::atomic::{AtomicU64, Ordering};
         static NONCE: AtomicU64 = AtomicU64::new(0);
